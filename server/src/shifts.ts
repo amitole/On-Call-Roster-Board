@@ -11,9 +11,13 @@ const shiftBody = z
     memberId: z.number().int().positive().max(2147483647),
     startDate: isoDate,
     endDate: isoDate,
-    note: z.string().trim().max(500).nullish(),
+    note: z.string().trim().max(500).transform((s) => s || null).nullish(),
   })
-  .refine((b) => b.endDate >= b.startDate, { path: ['endDate'], message: 'endDate must be on or after startDate' });
+  // Only compare when both dates are valid, so a malformed date doesn't also report this
+  .refine((b) => !(isoDate.safeParse(b.startDate).success && isoDate.safeParse(b.endDate).success) || b.endDate >= b.startDate, {
+    path: ['endDate'],
+    message: 'endDate must be on or after startDate',
+  });
 
 // $1 = APP_TIMEZONE. `from` is the table (or CTE) holding the shifts rows, aliased `s`.
 const select = (from: string) => `
