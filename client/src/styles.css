@@ -30,3 +30,4 @@ button.add { margin-bottom: 1rem; }
 select, textarea { padding: 0.5rem; border: 1px solid #c4c7cc; border-radius: 4px; font: inherit; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 button.secondary { background: #e4e6ea; color: #1c1e21; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

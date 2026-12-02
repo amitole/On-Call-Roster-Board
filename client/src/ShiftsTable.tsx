@@ -37,7 +37,7 @@ export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) 
             <thead>
               <tr>
                 <th>Member</th><th>Start</th><th>End</th><th>Note</th>
-                {isAdmin && <th />}
+                {isAdmin && <th><span className="visually-hidden">Actions</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -49,8 +49,8 @@ export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) 
                   <td>{s.note ?? '—'}</td>
                   {isAdmin && (
                     <td className="actions">
-                      <button onClick={() => onEdit(s)}>Edit</button>
-                      <button className="danger" disabled={remove.isPending} onClick={() => onDelete(s)}>Delete</button>
+                      <button aria-label={`Edit shift of ${s.memberName}`} onClick={() => onEdit(s)}>Edit</button>
+                      <button className="danger" aria-label={`Delete shift of ${s.memberName}`} disabled={remove.isPending} onClick={() => onDelete(s)}>Delete</button>
                     </td>
                   )}
                 </tr>

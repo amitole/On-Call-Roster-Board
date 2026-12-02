@@ -11,12 +11,19 @@ export default function BoardPage() {
   const me = useMe().data;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
   const [editing, setEditing] = useState<Shift | 'new' | null>(null);
 
   const logout = async () => {
-    await api.logout();
-    queryClient.clear();
-    navigate('/login');
+    setLoggingOut(true);
+    try {
+      await api.logout();
+    } catch {
+      // the session may already be gone; leave either way
+    } finally {
+      queryClient.clear();
+      navigate('/login');
+    }
   };
 
   return (
@@ -25,7 +32,7 @@ export default function BoardPage() {
         <h1>On-Call Roster</h1>
         <div className="header-user">
           <span>{me?.name}</span>
-          <button onClick={logout}>Logout</button>
+          <button disabled={loggingOut} onClick={logout}>Logout</button>
         </div>
       </header>
       <TodayCard />
