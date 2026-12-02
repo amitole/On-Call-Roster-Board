@@ -32,6 +32,17 @@ describe('members', () => {
     expect(byId(ids.admin).nextOnCall).toBeNull();
   });
 
+  it('nextOnCall is the current shift start for a member on call now', async () => {
+    const t = await today();
+    await pool.query('INSERT INTO shifts (member_id, start_date, end_date) VALUES ($1, $2, $3)', [
+      ids.member,
+      addDays(t, -1),
+      addDays(t, 1),
+    ]);
+    const res = await get('');
+    expect(res.body.items.find((m: { id: number }) => m.id === ids.member).nextOnCall).toBe(addDays(t, -1));
+  });
+
   it('members list is paginated', async () => {
     const res = await get('?pageSize=2');
     expect(res.body.total).toBe(3);
