@@ -1,0 +1,171 @@
+<!-- CI badge: add after pushing to GitHub -->
+
+# On-Call Roster Board
+
+A small full-stack app for managing team on-call shifts: team members with contact details, a paginated list of shifts, a card showing who is on call today, and add / edit / delete for shifts (admins only).
+
+Stack: React + TypeScript (Vite, TanStack Query) · Node.js + Express 5 + TypeScript · PostgreSQL 16 (`pg`, plain SQL) · Docker Compose · GitHub Actions.
+
+## Quick start
+
+Requirements: Docker with Docker Compose. Nothing else (no Node, no local Postgres).
+
+```bash
+git clone <repo-url> oncall-roster
+cd oncall-roster
+cp .env.example .env
+docker compose up --build
+```
+
+Open **http://localhost:8080** once the `client` container has started (the server waits for the database, runs the schema and the seed, then the client starts).
+
+Demo accounts (password for both: `Passw0rd!`):
+
+| Email | Role | Can do |
+|---|---|---|
+| `admin@oncall.dev` | admin | view everything, add / edit / delete shifts |
+| `member@oncall.dev` | member | view only |
+
+Ports used on the host: `8080` (app) and `5433` (Postgres, mapped there so it does not clash with a local Postgres on 5432).
+
+To start over with a fresh database: `docker compose down -v`, then `docker compose up --build` again.
+
+## What you should see
+
+- **On call today**: a card with two people. The seed creates shifts relative to the current date, so there is always an active shift, even on a volume created on an earlier day (on every start, if no shift covers today, the seed adds a one-day shift for the first member).
+- **Shifts**: a paginated table (25 seeded shifts, past and future). Rows that include today are highlighted. Current and upcoming shifts come first, then past ones.
+- **Team members**: a paginated table with title, email, phone and each member's next on-call date.
+- **Overlap is rejected**: as admin, click *Add shift*, pick one of the people in the "On call today" card and today's date. The form shows the server's 409 error: *This member already has a shift overlapping these dates*. A different member on the same dates is accepted.
+- As `member@oncall.dev` the board is read-only: no *Add shift*, *Edit* or *Delete* buttons (and the API returns 403 if called directly).
+
+## Design decisions
+
+The assignment leaves several decisions open. These are the ones I made and why.
+
+| Decision | Why |
+|---|---|
+| A shift is a range of whole days (`start_date`..`end_date`, inclusive, `DATE` columns) | On-call rotations are planned by day. No hours means no time-zone math per shift. |
+| Overlap is blocked by a Postgres `EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)` constraint | The database rejects the overlap atomically, so it holds under concurrent requests (a check-then-insert in code has a race). The API maps error `23P01` to 409. There is a test with two parallel requests. |
+| PostgreSQL with `pg` and plain parameterized SQL, no ORM | The data is relational and small (2 tables). Prisma can't express `EXCLUDE`, so an ORM would mean ORM plus hand-written SQL anyway. Plain SQL keeps every query visible. |
+| One `members` table for both team members and login, with `role` (`admin` / `member`) separate from `title` (job title) | There is no separate user concept in the assignment. `title` is what the board shows, `role` is authorization; mixing them would be confusing. |
+| JWT (HS256, 8h) in an `httpOnly`, `sameSite=lax` cookie | JS in the page can't read the token. The server stays stateless, so it can run as several instances. `secure` is controlled by `COOKIE_SECURE` (`false` in `.env.example` so login works over `http://localhost`). |
+| Same origin for UI and API, no CORS | nginx serves the client and proxies `/api` and `/health` to the server; in development the Vite dev server proxies the same paths. No CORS config, and cookies just work. With `sameSite=lax`, a cross-site `fetch`/POST does not carry the cookie, and a cross-site HTML form can't send a JSON body, so no extra CSRF middleware. |
+| "Today" is computed in SQL as `(now() AT TIME ZONE $APP_TIMEZONE)::date` (default `Asia/Jerusalem`) | "Today" doesn't depend on the container's clock zone or the viewer's browser. The API returns an `isToday` flag and the client highlights by it. |
+| TanStack Query for all server state; the logged-in user is the `['me']` query; local `useState` for UI state | Caching, refetch after mutations and loading/error states without writing them by hand. No Redux / Zustand / auth Context needed. |
+| `LIMIT`/`OFFSET` pagination, `pageSize` default 10, max 100 | Simple and correct at this size. The sort always ends with `id`, so pages are deterministic. The cap stops anyone from fetching the whole table. |
+| `schema.sql` (idempotent, `IF NOT EXISTS`) run on server start, instead of a migrations tool | Three objects (2 tables + extension) don't justify a migrations framework. See limitations. |
+| Express 5 | Rejected promises from async handlers reach the error middleware without wrappers, so DB errors (409 etc.) are mapped consistently. |
+| One error shape: `{ "error": { "code", "message", "details?" } }` | One central handler maps zod errors (400), Postgres constraint errors (409 / 400), bad JSON (400), oversized body (413), 401 / 403 / 404, and everything else to 500 without leaking a stack trace. |
+
+Other security details: passwords hashed with `bcryptjs`; the same error message (and the same bcrypt cost, using a dummy hash) for unknown email and wrong password; login rate limit (10 attempts / 15 min per IP, with `trust proxy` so the limit is per client and not per nginx); `helmet`; 10 KB JSON body limit; all input (bodies, query, params) validated with `zod`, including real calendar dates (`2026-02-30` is rejected); environment variables validated at startup (the server refuses to start with a `JWT_SECRET` under 32 characters or an invalid `APP_TIMEZONE`). `/health` runs `SELECT 1` and returns 503 if the database is down. The server shuts down gracefully on `SIGTERM`.
+
+## Assumptions
+
+- **A conflict means the same member with overlapping dates.** Two different people on the same days is allowed (primary + backup; the assignment says "the person (or people)").
+- **Past shifts can be created and edited**, to correct history.
+- **Members are view-only**; only admins write shifts. The UI hides the buttons, and the API enforces it with 403.
+- **Team members come from the seed.** There is no member management or sign-up; the assignment only asks for shift CRUD.
+- **One time zone for the whole team** (`APP_TIMEZONE`), not per user.
+- **Demo data is only inserted when `SEED_ON_START=true`**, which only `docker-compose.yml` sets. Members and shifts are inserted only if the `members` table is empty, so restarts don't duplicate data.
+
+## Known limitations / what I'd do at scale
+
+- **Tokens can't be revoked.** The role is inside the JWT, so after a role change the old role stays valid for up to 8 hours, and logout only clears the cookie (a copied token still works until it expires). Fix: short-lived access token + refresh token, or a token denylist.
+- **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis). Also, successful logins count toward the login limit too (10 per 15 minutes per IP), which could bite users behind one NAT.
+- **`schema.sql` instead of migrations.** Fine for a fixed schema; a growing project needs a migrations tool (e.g. node-pg-migrate) with versioned, reversible changes.
+- **OFFSET pagination** gets slower on deep pages of large tables. At scale: keyset (cursor) pagination on the sort columns.
+- **Migrate and seed run on server startup.** At scale they should be a separate deploy step (a one-off job), not something every instance does on boot.
+- No UI tests; tests cover the server, where the risk is.
+
+## Local development without Docker
+
+You need Node 24 and a Postgres. The simplest is to run only the database in Docker:
+
+```bash
+cp .env.example .env          # if you haven't already
+docker compose up -d db       # Postgres on localhost:5433
+
+cd server
+npm ci
+SEED_ON_START=true npm run dev   # http://localhost:3000, runs schema + seed, then watches
+
+# in another terminal
+cd client
+npm ci
+npm run dev                   # http://localhost:5173, proxies /api and /health to :3000
+```
+
+The server reads `../.env` (the root `.env`). `DATABASE_URL` there points to `localhost:5433`; Compose overrides it for the containerized server.
+
+## Running tests
+
+Server integration tests (vitest + supertest) run against a real Postgres, in a separate `oncall_test` database that is created automatically, so they don't touch the demo data.
+
+```bash
+cp .env.example .env          # if you haven't already
+docker compose up -d db
+cd server && npm ci && npm test
+```
+
+They cover login (success, failure, rate limit), 401 / 403, date validation, overlap → 409 (including two concurrent requests), "today", pagination, the seed, and `/health`.
+
+Lint, typecheck and build (also what CI runs, in both `server/` and `client/`): `npm run lint`, `npm run typecheck`, `npm run build`.
+
+## API overview
+
+All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Paginated responses look like `{ items, page, pageSize, total }`.
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| GET | `/health` | public | `{status:"ok", db:"ok"}`, or 503 if the database is unreachable |
+| POST | `/api/auth/login` | public, rate-limited | `{email, password}` → user, sets the `token` cookie |
+| POST | `/api/auth/logout` | public | clears the cookie, 204 |
+| GET | `/api/auth/me` | logged in | `{id, name, email, role}` |
+| GET | `/api/shifts/today` | logged in | shifts that include today, with member details |
+| GET | `/api/shifts?page=&pageSize=` | logged in | all shifts with member details and `isToday`; current/upcoming first, then past |
+| POST | `/api/shifts` | admin | `{memberId, startDate, endDate, note?}` → 201; 409 on overlap |
+| PUT | `/api/shifts/:id` | admin | same body (the member can change too); 404 / 409 |
+| DELETE | `/api/shifts/:id` | admin | 204; 404 if missing |
+| GET | `/api/members?page=&pageSize=` | logged in | members (no password hash) with `nextOnCall` |
+| GET | `/api/members/options` | logged in | `[{id, name}]` for the shift form's select |
+
+## Project layout
+
+```
+.
+├── docker-compose.yml        db (Postgres 16) + server + client (nginx)
+├── .env.example
+├── .github/workflows/ci.yml  lint, typecheck, build, server tests (against a Postgres service)
+├── server/                   Express 5 + TypeScript
+│   ├── Dockerfile
+│   ├── src/
+│   │   ├── index.ts          startup: migrate, optional seed, listen, graceful shutdown
+│   │   ├── app.ts            middleware, routes, /health
+│   │   ├── env.ts            environment validation (zod)
+│   │   ├── db.ts             pg pool, migrate(), "today" SQL
+│   │   ├── db/schema.sql     tables + EXCLUDE constraint
+│   │   ├── auth.ts           login/logout/me, requireAuth, requireAdmin, rate limit
+│   │   ├── shifts.ts         shifts routes
+│   │   ├── members.ts        members routes
+│   │   ├── validation.ts     shared zod schemas, pagination
+│   │   ├── errors.ts         HttpError + central error handler
+│   │   └── seed.ts           demo data (idempotent)
+│   └── test/                 integration tests (vitest + supertest)
+└── client/                   Vite + React + TypeScript
+    ├── Dockerfile
+    ├── nginx.conf            serves the build, proxies /api and /health
+    └── src/
+        ├── api.ts            typed fetch client + types
+        ├── App.tsx           routes and auth guard
+        ├── LoginPage.tsx
+        ├── BoardPage.tsx
+        ├── TodayCard.tsx
+        ├── ShiftsTable.tsx
+        ├── ShiftForm.tsx
+        ├── MembersTable.tsx
+        └── Pagination.tsx
+```
+
+## How I used AI
+
+I designed the solution and made the decisions (the data model, the overlap check as a database constraint, the cookie-based auth model, the state management approach and the same-origin proxy) in a planning conversation with Claude, where I also used it to challenge the design. The implementation was then done task by task by Claude agents, writing tests first, and each task was checked by a separate review agent. I reviewed all of the code and can explain every part of it.
