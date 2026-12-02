@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useMe } from './api';
+import BoardPage from './BoardPage';
 import LoginPage from './LoginPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -9,9 +10,6 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (!me.data) return <p className="status">Loading…</p>;
   return children;
 }
-
-// Placeholder until the board is built.
-const BoardPage = () => <main className="page">On-Call Roster</main>;
 
 export default function App() {
   return (

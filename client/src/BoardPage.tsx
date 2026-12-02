@@ -1,0 +1,37 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, useMe, type Shift } from './api';
+import MembersTable from './MembersTable';
+import ShiftsTable from './ShiftsTable';
+import TodayCard from './TodayCard';
+
+export default function BoardPage() {
+  const me = useMe().data;
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState<Shift | 'new' | null>(null);
+
+  const logout = async () => {
+    await api.logout();
+    queryClient.clear();
+    navigate('/login');
+  };
+
+  return (
+    <main className="page">
+      <header className="header">
+        <h1>On-Call Roster</h1>
+        <div className="header-user">
+          <span>{me?.name}</span>
+          <button onClick={logout}>Logout</button>
+        </div>
+      </header>
+      <TodayCard />
+      {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
+      <ShiftsTable onEdit={setEditing} />
+      <MembersTable />
+      {editing && <p className="status">Shift form coming soon.</p>}
+    </main>
+  );
+}
