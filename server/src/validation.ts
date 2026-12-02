@@ -10,7 +10,7 @@ export const pageQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(10),
 });
 
-export const idParam = z.object({ id: z.coerce.number().int().positive() });
+export const idParam = z.object({ id: z.coerce.number().int().positive().max(2147483647) });
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 

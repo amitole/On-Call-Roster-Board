@@ -118,6 +118,17 @@ describe('shifts', () => {
     expect((await del(body.id)).status).toBe(404);
   });
 
+  it('out-of-range ids and dates → 400 VALIDATION_ERROR, not 500', async () => {
+    for (const res of [
+      await put(3000000000, shift(ids.member, t, t)),
+      await post(shift(3000000000, t, t)),
+      await post(shift(ids.member, '0000-01-01', t)),
+    ]) {
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
   it('PUT/DELETE /api/shifts/abc → 400 VALIDATION_ERROR', async () => {
     for (const res of [await put('abc', shift(ids.member, t, t)), await del('abc')]) {
       expect(res.status).toBe(400);

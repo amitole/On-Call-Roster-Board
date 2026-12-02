@@ -26,6 +26,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err?.code === '23P01')
     return send(res, 409, 'SHIFT_CONFLICT', 'This member already has a shift overlapping these dates');
   if (err?.code === '23503') return send(res, 400, 'MEMBER_NOT_FOUND', 'Member not found');
+  // Postgres data exceptions (class 22), e.g. integer out of range or invalid date
+  if (typeof err?.code === 'string' && err.code.startsWith('22')) return send(res, 400, 'VALIDATION_ERROR', 'Invalid request');
   if (err?.code === '23514') return send(res, 400, 'VALIDATION_ERROR', 'Invalid request');
   if (err?.type === 'entity.parse.failed') return send(res, 400, 'BAD_REQUEST', 'Malformed JSON body');
   if (err?.type === 'entity.too.large') return send(res, 413, 'PAYLOAD_TOO_LARGE', 'Request body too large');

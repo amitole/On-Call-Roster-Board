@@ -8,7 +8,7 @@ import { idParam, isoDate, pageQuery, paginate } from './validation';
 
 const shiftBody = z
   .object({
-    memberId: z.number().int().positive(),
+    memberId: z.number().int().positive().max(2147483647),
     startDate: isoDate,
     endDate: isoDate,
     note: z.string().trim().max(500).nullish(),
