@@ -83,7 +83,7 @@ You need Node 24 and a Postgres. The simplest is to run only the database in Doc
 
 ```bash
 cp .env.example .env          # if you haven't already
-docker compose up -d db       # Postgres on localhost:5433
+docker compose up -d --wait db   # Postgres on localhost:5433, waits until healthy
 
 cd server
 npm ci
@@ -103,7 +103,7 @@ Server integration tests (vitest + supertest) run against a real Postgres, in a 
 
 ```bash
 cp .env.example .env          # if you haven't already
-docker compose up -d db
+docker compose up -d --wait db
 cd server && npm ci && npm test
 ```
 
