@@ -8,7 +8,7 @@ export type Shift = {
   memberName: string;
   memberTitle: string;
   memberEmail: string;
-  memberPhone: string;
+  memberPhone: string | null;
   startDate: string;
   endDate: string;
   note: string | null;
@@ -19,7 +19,7 @@ export type Member = {
   id: number;
   name: string;
   email: string;
-  phone: string;
+  phone: string | null;
   title: string;
   role: 'admin' | 'member';
   nextOnCall: string | null;

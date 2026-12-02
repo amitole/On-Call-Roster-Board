@@ -15,7 +15,7 @@ export default function TodayCard() {
             <li key={s.id}>
               <strong>{s.memberName}</strong> <span className="muted">{s.memberTitle}</span>
               <div>
-                <a href={`tel:${s.memberPhone}`}>{s.memberPhone}</a> · <a href={`mailto:${s.memberEmail}`}>{s.memberEmail}</a>
+                {s.memberPhone && <><a href={`tel:${s.memberPhone}`}>{s.memberPhone}</a> · </>}<a href={`mailto:${s.memberEmail}`}>{s.memberEmail}</a>
               </div>
             </li>
           ))}

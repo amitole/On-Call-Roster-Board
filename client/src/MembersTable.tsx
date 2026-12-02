@@ -28,7 +28,7 @@ export default function MembersTable() {
                   <td>{m.name}</td>
                   <td>{m.title}</td>
                   <td>{m.email}</td>
-                  <td>{m.phone}</td>
+                  <td>{m.phone ?? '—'}</td>
                   <td>{m.nextOnCall ?? '—'}</td>
                 </tr>
               ))}
