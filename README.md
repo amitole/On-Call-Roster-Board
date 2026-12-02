@@ -71,7 +71,7 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 ## Known limitations / what I'd do at scale
 
 - **Tokens can't be revoked.** The role is inside the JWT, so after a role change the old role stays valid for up to 8 hours, and logout only clears the cookie (a copied token still works until it expires). Fix: short-lived access token + refresh token, or a token denylist.
-- **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis). Also, successful logins count toward the login limit too (10 per 15 minutes per IP), which could bite users behind one NAT.
+- **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis).
 - **`schema.sql` instead of migrations.** Fine for a fixed schema; a growing project needs a migrations tool (e.g. node-pg-migrate) with versioned, reversible changes.
 - **OFFSET pagination** gets slower on deep pages of large tables. At scale: keyset (cursor) pagination on the sort columns.
 - **Migrate and seed run on server startup.** At scale they should be a separate deploy step (a one-off job), not something every instance does on boot.

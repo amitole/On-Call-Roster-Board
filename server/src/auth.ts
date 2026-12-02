@@ -29,15 +29,16 @@ const cookieOptions = {
 // Compared against when the email is unknown, so both failures cost the same time.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 10);
 
-const loginBody = z.object({ email: z.string().email(), password: z.string().min(1) });
+const loginBody = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1) });
 
 // NOTE(scale): in-memory store per instance; use a shared store (Redis) with multiple instances
-export const createLoginLimiter = (limit?: number) =>
+const createLoginLimiter = (limit?: number) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: limit ?? 10,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    skipSuccessfulRequests: true,
     skip: () => env.NODE_ENV === 'test' && limit === undefined,
     handler: (_req, _res, next) => next(new HttpError(429, 'TOO_MANY_REQUESTS', 'Too many login attempts, try again later')),
   });

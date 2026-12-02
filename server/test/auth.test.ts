@@ -70,9 +70,23 @@ describe('auth', () => {
 
   it('login is rate limited', async () => {
     const limited = createApp({ loginLimit: 2 });
-    for (let i = 0; i < 2; i++) await request(limited).post('/api/auth/login').send(creds);
-    const res = await request(limited).post('/api/auth/login').send(creds);
+    const bad = { ...creds, password: 'nope' };
+    for (let i = 0; i < 2; i++) await request(limited).post('/api/auth/login').send(bad);
+    const res = await request(limited).post('/api/auth/login').send(bad);
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('TOO_MANY_REQUESTS');
+  });
+
+  it('successful logins do not count toward the rate limit', async () => {
+    const limited = createApp({ loginLimit: 2 });
+    for (let i = 0; i < 4; i++) {
+      const res = await request(limited).post('/api/auth/login').send(creds);
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it('login normalises email case', async () => {
+    const res = await request(app).post('/api/auth/login').send({ ...creds, email: 'MEMBER@test.dev' });
+    expect(res.status).toBe(200);
   });
 });
