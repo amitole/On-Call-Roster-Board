@@ -1,0 +1,87 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAdmin } from './auth';
+import { pool, todaySql } from './db';
+import { env } from './env';
+import { HttpError } from './errors';
+import { idParam, isoDate, pageQuery, paginate } from './validation';
+
+const shiftBody = z
+  .object({
+    memberId: z.number().int().positive(),
+    startDate: isoDate,
+    endDate: isoDate,
+    note: z.string().trim().max(500).nullish(),
+  })
+  .refine((b) => b.endDate >= b.startDate, { path: ['endDate'], message: 'endDate must be on or after startDate' });
+
+// $1 = APP_TIMEZONE. `from` is the table (or CTE) holding the shifts rows, aliased `s`.
+const select = (from: string) => `
+  SELECT s.id, s.member_id AS "memberId", m.name AS "memberName", m.title AS "memberTitle",
+         m.email AS "memberEmail", m.phone AS "memberPhone", s.start_date AS "startDate",
+         s.end_date AS "endDate", s.note,
+         ${todaySql('$1')} BETWEEN s.start_date AND s.end_date AS "isToday"
+  FROM ${from} s JOIN members m ON m.id = s.member_id`;
+
+const SELECT = select('shifts');
+
+// Writes return the full Shift in one query: the CTE does the write, the JOIN reads it back.
+const withShift = (write: string) => `WITH written AS (${write}) ${select('written')}`;
+
+export const shiftsRouter = Router();
+
+shiftsRouter.get('/today', async (_req, res) => {
+  const { rows } = await pool.query(
+    `${SELECT} WHERE ${todaySql('$1')} BETWEEN s.start_date AND s.end_date ORDER BY m.name, s.id`,
+    [env.APP_TIMEZONE],
+  );
+  res.json(rows);
+});
+
+shiftsRouter.get('/', async (req, res) => {
+  const q = pageQuery.parse(req.query);
+  const today = todaySql('$1');
+  const [{ rows }, { rows: count }] = await Promise.all([
+    pool.query(
+      `${SELECT}
+       ORDER BY (s.end_date < ${today}) ASC, CASE WHEN s.end_date >= ${today} THEN s.start_date END ASC,
+                s.start_date DESC, s.id ASC
+       LIMIT $2 OFFSET $3`,
+      [env.APP_TIMEZONE, q.pageSize, (q.page - 1) * q.pageSize],
+    ),
+    pool.query('SELECT count(*)::int AS total FROM shifts'),
+  ]);
+  res.json(paginate(rows, count[0].total, q));
+});
+
+// Overlap is NOT checked here: the EXCLUDE constraint rejects it atomically and errorHandler maps it to 409.
+shiftsRouter.post('/', requireAdmin, async (req, res) => {
+  const b = shiftBody.parse(req.body);
+  const { rows } = await pool.query(
+    withShift(
+      'INSERT INTO shifts (member_id, start_date, end_date, note) VALUES ($2, $3, $4, $5) RETURNING *',
+    ),
+    [env.APP_TIMEZONE, b.memberId, b.startDate, b.endDate, b.note ?? null],
+  );
+  res.status(201).json(rows[0]);
+});
+
+shiftsRouter.put('/:id', requireAdmin, async (req, res) => {
+  const { id } = idParam.parse(req.params);
+  const b = shiftBody.parse(req.body);
+  const { rows } = await pool.query(
+    withShift(
+      `UPDATE shifts SET member_id = $2, start_date = $3, end_date = $4, note = $5 WHERE id = $6 RETURNING *`,
+    ),
+    [env.APP_TIMEZONE, b.memberId, b.startDate, b.endDate, b.note ?? null, id],
+  );
+  if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Shift not found');
+  res.json(rows[0]);
+});
+
+shiftsRouter.delete('/:id', requireAdmin, async (req, res) => {
+  const { id } = idParam.parse(req.params);
+  const { rowCount } = await pool.query('DELETE FROM shifts WHERE id = $1', [id]);
+  if (!rowCount) throw new HttpError(404, 'NOT_FOUND', 'Shift not found');
+  res.status(204).end();
+});

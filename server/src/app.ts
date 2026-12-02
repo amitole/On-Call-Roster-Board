@@ -1,9 +1,10 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
-import { authRouter } from './auth';
+import { authRouter, requireAuth } from './auth';
 import { pool } from './db';
 import { errorHandler, notFound } from './errors';
+import { shiftsRouter } from './shifts';
 
 export function createApp(opts: { loginLimit?: number } = {}) {
   const app = express();
@@ -22,6 +23,7 @@ export function createApp(opts: { loginLimit?: number } = {}) {
   });
 
   app.use('/api/auth', authRouter(opts.loginLimit));
+  app.use('/api/shifts', requireAuth, shiftsRouter);
 
   app.use(notFound);
   app.use(errorHandler);
