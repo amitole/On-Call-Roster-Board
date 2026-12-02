@@ -32,6 +32,7 @@ export default function ShiftForm({ shift, onClose }: { shift: Shift | null; onC
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    save.reset();
     if (endDate < startDate) {
       setClientError('End date must not be before start date');
       return;
@@ -46,7 +47,7 @@ export default function ShiftForm({ shift, onClose }: { shift: Shift | null; onC
         <h2 id="shift-form-title">{shift ? 'Edit shift' : 'Add shift'}</h2>
         <label>
           Member
-          <select required value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+          <select autoFocus required value={memberId} onChange={(e) => setMemberId(e.target.value)}>
             <option value="" disabled>Select a member</option>
             {options.data?.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>

@@ -39,7 +39,7 @@ export default function BoardPage() {
       {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
       <ShiftsTable onEdit={setEditing} />
       <MembersTable />
-      {editing && <ShiftForm shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ShiftForm key={editing === 'new' ? 'new' : editing.id} shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </main>
   );
 }
