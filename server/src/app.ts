@@ -1,11 +1,11 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
+import { authRouter } from './auth';
 import { pool } from './db';
 import { errorHandler, notFound } from './errors';
 
-// opts.loginLimit is used by the login rate limiter (added with auth)
-export function createApp(_opts: { loginLimit?: number } = {}) {
+export function createApp(opts: { loginLimit?: number } = {}) {
   const app = express();
   app.set('trust proxy', 1);
   app.use(helmet());
@@ -20,6 +20,8 @@ export function createApp(_opts: { loginLimit?: number } = {}) {
       res.status(503).json({ status: 'error', db: 'error' });
     }
   });
+
+  app.use('/api/auth', authRouter(opts.loginLimit));
 
   app.use(notFound);
   app.use(errorHandler);
