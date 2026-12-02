@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, useMe, type Shift } from './api';
 import MembersTable from './MembersTable';
+import ShiftForm from './ShiftForm';
 import ShiftsTable from './ShiftsTable';
 import TodayCard from './TodayCard';
 
@@ -31,7 +32,7 @@ export default function BoardPage() {
       {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
       <ShiftsTable onEdit={setEditing} />
       <MembersTable />
-      {editing && <p className="status">Shift form coming soon.</p>}
+      {editing && <ShiftForm shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </main>
   );
 }
