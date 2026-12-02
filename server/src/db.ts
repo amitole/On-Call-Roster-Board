@@ -6,7 +6,10 @@ import { env } from './env';
 // Return DATE columns as 'YYYY-MM-DD' strings instead of JS Dates (avoids timezone day shifts)
 pg.types.setTypeParser(1082, (v) => v);
 
-export const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+
+// Without a listener, an idle client dropped by the database (e.g. a restart) would crash the process
+pool.on('error', (err) => console.error('pg idle client error', err));
 
 export async function migrate() {
   const sql = await fs.readFile(path.join(__dirname, 'db/schema.sql'), 'utf8');

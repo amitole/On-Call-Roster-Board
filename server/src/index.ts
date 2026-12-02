@@ -9,8 +9,8 @@ async function main() {
   const server = createApp().listen(env.PORT, () => console.log(`Server listening on :${env.PORT}`));
 
   const shutdown = () => server.close(() => pool.end().then(() => process.exit(0)));
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 main().catch((err) => {

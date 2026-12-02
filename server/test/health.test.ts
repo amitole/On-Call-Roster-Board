@@ -30,4 +30,8 @@ describe('health and error shape', () => {
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ status: 'error', db: 'error' });
   });
+
+  it('pool has an error listener, so a dropped idle client cannot crash the process', () => {
+    expect(() => pool.emit('error', new Error('x'))).not.toThrow();
+  });
 });
