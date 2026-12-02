@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, type Shift } from './api';
 
 type FieldErrors = Record<string, string[] | undefined>;
 
 export default function ShiftForm({ shift, onClose }: { shift: Shift | null; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  // StrictMode runs effects twice in dev; showModal() throws if already open
+  useEffect(() => {
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+  }, []);
   const [memberId, setMemberId] = useState(shift ? String(shift.memberId) : '');
   const [startDate, setStartDate] = useState(shift?.startDate ?? '');
   const [endDate, setEndDate] = useState(shift?.endDate ?? '');
@@ -42,7 +47,7 @@ export default function ShiftForm({ shift, onClose }: { shift: Shift | null; onC
   };
 
   return (
-    <dialog open className="dialog" aria-labelledby="shift-form-title" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <dialog ref={dialogRef} className="dialog" aria-labelledby="shift-form-title" onClose={onClose}>
       <form onSubmit={submit}>
         <h2 id="shift-form-title">{shift ? 'Edit shift' : 'Add shift'}</h2>
         <label>
