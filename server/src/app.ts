@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { authRouter, requireAuth } from './auth';
 import { pool } from './db';
 import { errorHandler, notFound } from './errors';
+import { membersRouter } from './members';
 import { shiftsRouter } from './shifts';
 
 export function createApp(opts: { loginLimit?: number } = {}) {
@@ -24,6 +25,7 @@ export function createApp(opts: { loginLimit?: number } = {}) {
 
   app.use('/api/auth', authRouter(opts.loginLimit));
   app.use('/api/shifts', requireAuth, shiftsRouter);
+  app.use('/api/members', requireAuth, membersRouter);
 
   app.use(notFound);
   app.use(errorHandler);
