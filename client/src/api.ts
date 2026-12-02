@@ -1,0 +1,77 @@
+import { useQuery } from '@tanstack/react-query';
+
+export type Me = { id: number; name: string; email: string; role: 'admin' | 'member' };
+
+export type Shift = {
+  id: number;
+  memberId: number;
+  memberName: string;
+  memberTitle: string;
+  memberEmail: string;
+  memberPhone: string;
+  startDate: string;
+  endDate: string;
+  note: string | null;
+  isToday: boolean;
+};
+
+export type Member = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  title: string;
+  role: 'admin' | 'member';
+  nextOnCall: string | null;
+};
+
+export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
+
+export type ShiftInput = { memberId: number; startDate: string; endDate: string; note?: string | null };
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details?: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export async function request<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const { json, headers, ...rest } = init;
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    ...rest,
+    headers: json === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+    body: json === undefined ? rest.body : JSON.stringify(json),
+  });
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const e = body?.error;
+    throw new ApiError(res.status, e?.code ?? 'UNKNOWN', e?.message ?? res.statusText, e?.details);
+  }
+  return body as T;
+}
+
+const paged = (path: string, page: number) => `${path}?page=${page}&pageSize=10`;
+
+export const api = {
+  login: (email: string, password: string) => request<Me>('/api/auth/login', { method: 'POST', json: { email, password } }),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  me: () => request<Me>('/api/auth/me'),
+  today: () => request<Shift[]>('/api/shifts/today'),
+  shifts: (page: number) => request<Page<Shift>>(paged('/api/shifts', page)),
+  createShift: (body: ShiftInput) => request<Shift>('/api/shifts', { method: 'POST', json: body }),
+  updateShift: (id: number, body: ShiftInput) => request<Shift>(`/api/shifts/${id}`, { method: 'PUT', json: body }),
+  deleteShift: (id: number) => request<void>(`/api/shifts/${id}`, { method: 'DELETE' }),
+  members: (page: number) => request<Page<Member>>(paged('/api/members', page)),
+  memberOptions: () => request<{ id: number; name: string }[]>('/api/members/options'),
+};
+
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: api.me });
