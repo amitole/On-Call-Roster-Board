@@ -1,6 +1,7 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
+import { pool } from '../src/db';
 import { addDays, login, resetDb, today } from './helpers';
 
 const app = createApp();
@@ -69,6 +70,41 @@ describe('shifts', () => {
     const body = shift(ids.member, t, addDays(t, 2));
     const results = await Promise.all([post(body), post(body)]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+  });
+
+  it('concurrent overlapping creates with different ranges → only 201/409, never 500, no stored overlap', async () => {
+    const ranges = [[1, 5], [3, 8], [5, 12], [7, 9], [10, 15], [2, 2]];
+    const results = await Promise.all(ranges.map(([a, b]) => post(shift(ids.member, addDays(t, a), addDays(t, b)))));
+    for (const r of results) expect([201, 409]).toContain(r.status);
+    const { rows } = await pool.query(
+      'SELECT 1 FROM shifts a JOIN shifts b ON a.id < b.id AND a.member_id = b.member_id AND a.start_date <= b.end_date AND b.start_date <= a.end_date',
+    );
+    expect(rows).toHaveLength(0);
+  });
+
+  it('malformed startDate does not also report the endDate cross-field error', async () => {
+    const res = await post(shift(ids.member, '2027-4-5', '2027-04-01'));
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.fieldErrors.startDate).toBeDefined();
+    expect(res.body.error.details.fieldErrors.endDate).toBeUndefined();
+  });
+
+  it('whitespace-only note is stored as null', async () => {
+    const res = await post({ ...shift(ids.member, t, t), note: '   ' });
+    expect(res.status).toBe(201);
+    expect(res.body.note).toBeNull();
+  });
+
+  it('numeric ids and page params must be plain digits', async () => {
+    expect((await del('0x10')).status).toBe(400);
+    expect((await get('?page=1e2')).status).toBe(400);
+  });
+
+  it('database connection failure → 503 SERVICE_UNAVAILABLE', async () => {
+    vi.spyOn(pool, 'query').mockRejectedValueOnce({ code: 'ECONNREFUSED' });
+    const res = await get('');
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
   });
 
   it('endDate before startDate → 400 VALIDATION_ERROR with details on endDate', async () => {
