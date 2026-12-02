@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS members (
   name          TEXT NOT NULL,
   email         TEXT NOT NULL UNIQUE,
   phone         TEXT,
-  title         TEXT NOT NULL,            -- התפקיד בצוות ("Backend Engineer"), לא הרשאה
+  title         TEXT NOT NULL,            -- the team role ("Backend Engineer"), not a permission
   role          TEXT NOT NULL CHECK (role IN ('admin','member')),
   password_hash TEXT NOT NULL,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()

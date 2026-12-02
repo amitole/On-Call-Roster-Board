@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
-import { pool, todaySql } from './db';
+import type { PoolClient } from 'pg';
+import { migrate, pool, todaySql } from './db';
 import { env } from './env';
 
 const PASSWORD = 'Passw0rd!';
@@ -13,32 +14,19 @@ const MEMBERS = [
   ['Shira Avraham', 'shira@oncall.dev', '050-1000006', 'QA Engineer', 'member'],
 ];
 
-async function seedFirstRun(): Promise<void> {
+export async function seed(): Promise<void> {
   const hash = await bcrypt.hash(PASSWORD, 10); // same cost as the login DUMMY_HASH
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(4242)'); // serializes replicas seeding at the same time
-    if ((await client.query('SELECT 1 FROM members LIMIT 1')).rowCount) {
-      await client.query('ROLLBACK');
-      return;
-    }
-    const ids: number[] = [];
-    for (const [name, email, phone, title, role] of MEMBERS) {
-      const { rows } = await client.query(
-        `INSERT INTO members (name, email, phone, title, role, password_hash)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [name, email, phone, title, role, hash],
-      );
-      ids.push(rows[0].id);
-    }
-    // 25 four-day shifts, one starting every 3 days, rotating through the members:
-    // the same member recurs every 18 days (no overlap) and two consecutive shifts cover today.
+    if (!(await client.query('SELECT 1 FROM members LIMIT 1')).rowCount) await insertDemoData(client, hash);
+    // Ensure a shift covers today, also on a volume seeded on an earlier day
     await client.query(
       `INSERT INTO shifts (member_id, start_date, end_date)
-       SELECT ($2::int[])[i % $3 + 1], ${todaySql('$1')} + (i - 12) * 3, ${todaySql('$1')} + (i - 12) * 3 + 3
-       FROM generate_series(0, 24) i`,
-      [env.APP_TIMEZONE, ids, ids.length],
+       SELECT (SELECT min(id) FROM members), ${todaySql('$1')}, ${todaySql('$1')}
+       WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE ${todaySql('$1')} BETWEEN start_date AND end_date)`,
+      [env.APP_TIMEZONE],
     );
     await client.query('COMMIT');
   } catch (err) {
@@ -49,19 +37,29 @@ async function seedFirstRun(): Promise<void> {
   }
 }
 
-export async function seed(): Promise<void> {
-  await seedFirstRun();
-
-  await pool.query(
+async function insertDemoData(client: PoolClient, hash: string): Promise<void> {
+  const ids: number[] = [];
+  for (const [name, email, phone, title, role] of MEMBERS) {
+    const { rows } = await client.query(
+      `INSERT INTO members (name, email, phone, title, role, password_hash)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [name, email, phone, title, role, hash],
+    );
+    ids.push(rows[0].id);
+  }
+  // 25 four-day shifts, one starting every 3 days, rotating through the members:
+  // the same member recurs every 18 days (no overlap) and two consecutive shifts cover today.
+  await client.query(
     `INSERT INTO shifts (member_id, start_date, end_date)
-     SELECT (SELECT min(id) FROM members), ${todaySql('$1')}, ${todaySql('$1')}
-     WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE ${todaySql('$1')} BETWEEN start_date AND end_date)`,
-    [env.APP_TIMEZONE],
+     SELECT ($2::int[])[i % $3 + 1], ${todaySql('$1')} + (i - 12) * 3, ${todaySql('$1')} + (i - 12) * 3 + 3
+     FROM generate_series(0, 24) i`,
+    [env.APP_TIMEZONE, ids, ids.length],
   );
 }
 
 if (require.main === module) {
-  seed()
+  migrate()
+    .then(seed)
     .catch((err) => {
       console.error(err);
       process.exitCode = 1;

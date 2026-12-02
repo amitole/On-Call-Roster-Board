@@ -10,7 +10,7 @@ membersRouter.get('/', async (req, res) => {
   const [{ rows }, { rows: count }] = await Promise.all([
     pool.query(
       `SELECT m.id, m.name, m.email, m.phone, m.title, m.role,
-              (SELECT min(s.start_date) FROM shifts s
+              (SELECT min(greatest(s.start_date, ${todaySql('$1')})) FROM shifts s
                WHERE s.member_id = m.id AND s.end_date >= ${todaySql('$1')}) AS "nextOnCall"
        FROM members m ORDER BY m.name, m.id LIMIT $2 OFFSET $3`,
       [env.APP_TIMEZONE, q.pageSize, (q.page - 1) * q.pageSize],

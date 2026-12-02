@@ -32,7 +32,7 @@ describe('members', () => {
     expect(byId(ids.admin).nextOnCall).toBeNull();
   });
 
-  it('nextOnCall is the current shift start for a member on call now', async () => {
+  it('nextOnCall is today for a member on call now', async () => {
     const t = await today();
     await pool.query('INSERT INTO shifts (member_id, start_date, end_date) VALUES ($1, $2, $3)', [
       ids.member,
@@ -40,7 +40,7 @@ describe('members', () => {
       addDays(t, 1),
     ]);
     const res = await get('');
-    expect(res.body.items.find((m: { id: number }) => m.id === ids.member).nextOnCall).toBe(addDays(t, -1));
+    expect(res.body.items.find((m: { id: number }) => m.id === ids.member).nextOnCall).toBe(t);
   });
 
   it('members list is paginated', async () => {
