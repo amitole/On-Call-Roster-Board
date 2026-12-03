@@ -120,7 +120,7 @@ Client unit tests (vitest, no database needed) cover the API wrapper (JSON body,
 cd client && npm ci && npm test
 ```
 
-Lint, typecheck and build (also what CI runs, in both `server/` and `client/`): `npm run lint`, `npm run typecheck`, `npm run build`.
+Lint, typecheck and build (also what CI runs, in both `server/` and `client/`): `npm run lint`, `npm run typecheck`, `npm run build`. CI also builds the Docker images, starts the full stack with `docker compose up --wait` and checks `/health` through nginx.
 
 ## API overview
 
