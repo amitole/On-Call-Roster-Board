@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, ROSTER_KEYS, useMe, type Member } from './api';
+import { api, fmtDate, ROSTER_KEYS, useMe, type Member } from './api';
 import MemberForm from './MemberForm';
 import Pagination from './Pagination';
 
@@ -53,7 +53,7 @@ export default function MembersTable() {
                   <td>{m.title}</td>
                   <td>{m.email}</td>
                   <td>{m.phone ?? '—'}</td>
-                  <td>{m.nextOnCall ?? '—'}</td>
+                  <td>{m.nextOnCall ? fmtDate(m.nextOnCall) : '—'}</td>
                   {isAdmin && (
                     <td className="actions">
                       {m.id !== me?.id && (

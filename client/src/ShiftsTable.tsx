@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, ROSTER_KEYS, useMe, type Shift } from './api';
+import { api, fmtDate, ROSTER_KEYS, useMe, type Shift } from './api';
 import Pagination from './Pagination';
 
 export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) {
@@ -22,7 +22,7 @@ export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) 
   });
 
   const onDelete = (s: Shift) => {
-    if (confirm(`Delete the shift of ${s.memberName} (${s.startDate} – ${s.endDate})?`)) remove.mutate(s.id);
+    if (confirm(`Delete the shift of ${s.memberName} (${fmtDate(s.startDate)} – ${fmtDate(s.endDate)})?`)) remove.mutate(s.id);
   };
 
   return (
@@ -44,8 +44,8 @@ export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) 
               {data.items.map((s) => (
                 <tr key={s.id} className={s.isToday ? 'today' : undefined}>
                   <td>{s.memberName}</td>
-                  <td>{s.startDate}</td>
-                  <td>{s.endDate}</td>
+                  <td>{fmtDate(s.startDate)}</td>
+                  <td>{fmtDate(s.endDate)}</td>
                   <td>{s.note ?? '—'}</td>
                   {isAdmin && (
                     <td className="actions">
