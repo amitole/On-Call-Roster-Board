@@ -101,3 +101,20 @@ describe('team management', () => {
     expect((await gaps()).body).toEqual([{ startDate: t, endDate: addDays(t, 1) }]);
   });
 });
+
+describe('my shifts', () => {
+  it('GET /api/shifts/mine returns only the caller\'s shifts, paginated, upcoming first', async () => {
+    const { member, member2 } = await resetDb();
+    const cookie = await login(app, 'member@test.dev');
+    const t = await today();
+    await addShift(member.id, addDays(t, -10), addDays(t, -9));
+    await addShift(member.id, addDays(t, 5), addDays(t, 6));
+    await addShift(member2.id, t, t);
+    const res = await request(app).get('/api/shifts/mine?pageSize=1').set('Cookie', cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBe(2);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.items[0]).toMatchObject({ memberId: member.id, startDate: addDays(t, 5) });
+    expect((await request(app).get('/api/shifts/mine')).status).toBe(401);
+  });
+});

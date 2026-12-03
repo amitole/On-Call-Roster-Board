@@ -37,7 +37,7 @@ To start over with a fresh database: `docker compose down -v`, then `docker comp
 - **Team members**: a paginated table with title, email, phone and each member's next on-call date. Admins see *Add member* (with role and an initial password the admin passes on) and *Remove* on every row except their own.
 - **Uncovered days warning (admins)**: removing a member also deletes their shifts. If that leaves a day between today and the last scheduled shift with nobody on call, a warning above the board lists those days; it disappears once they're covered. Try removing someone with an upcoming shift.
 - **Overlap is rejected**: as admin, click *Add shift*, pick one of the people in the "On call today" card and today's date. The form shows the server's 409 error: *This member already has a shift overlapping these dates*. A different member on the same dates is accepted.
-- As `member@oncall.dev` the board is read-only: no *Add shift*, *Edit* or *Delete* buttons (and the API returns 403 if called directly).
+- As `member@oncall.dev` the board is read-only: no *Add shift*, *Edit* or *Delete* buttons (and the API returns 403 if called directly). Members also get a **My shifts** section with only their own shifts, above *All shifts*.
 
 ## Design decisions
 
@@ -125,6 +125,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 | GET | `/api/auth/me` | logged in | `{id, name, email, role}` |
 | GET | `/api/shifts/today` | logged in | shifts that include today, with member details |
 | GET | `/api/shifts?page=&pageSize=` | logged in | all shifts with member details and `isToday`; current/upcoming first, then past |
+| GET | `/api/shifts/mine?page=&pageSize=` | logged in | the caller's own shifts, same order and shape |
 | POST | `/api/shifts` | admin | `{memberId, startDate, endDate, note?}` → 201; 409 on overlap |
 | PUT | `/api/shifts/:id` | admin | same body (the member can change too); 404 / 409 |
 | DELETE | `/api/shifts/:id` | admin | 204; 404 if missing |

@@ -61,20 +61,31 @@ shiftsRouter.get('/gaps', async (_req, res) => {
   res.json(rows);
 });
 
-shiftsRouter.get('/', async (req, res) => {
-  const q = pageQuery.parse(req.query);
+// Current/upcoming first (soonest first), then past (most recent first). memberId narrows to one member.
+async function listShifts(query: unknown, memberId?: number) {
+  const q = pageQuery.parse(query);
   const today = todaySql('$1');
+  const where = memberId === undefined ? '' : 'WHERE s.member_id = $4';
+  const extra = memberId === undefined ? [] : [memberId];
   const [{ rows }, { rows: count }] = await Promise.all([
     pool.query(
-      `${SELECT}
+      `${SELECT} ${where}
        ORDER BY (s.end_date < ${today}) ASC, CASE WHEN s.end_date >= ${today} THEN s.start_date END ASC,
                 s.start_date DESC, s.id ASC
        LIMIT $2 OFFSET $3`,
-      [env.APP_TIMEZONE, q.pageSize, (q.page - 1) * q.pageSize],
+      [env.APP_TIMEZONE, q.pageSize, (q.page - 1) * q.pageSize, ...extra],
     ),
-    pool.query('SELECT count(*)::int AS total FROM shifts'),
+    pool.query(`SELECT count(*)::int AS total FROM shifts s ${where.replace('$4', '$1')}`, extra),
   ]);
-  res.json(paginate(rows, count[0].total, q));
+  return paginate(rows, count[0].total, q);
+}
+
+shiftsRouter.get('/', async (req, res) => {
+  res.json(await listShifts(req.query));
+});
+
+shiftsRouter.get('/mine', async (req, res) => {
+  res.json(await listShifts(req.query, req.user!.id));
 });
 
 // Overlap is NOT checked here: the EXCLUDE constraint rejects it atomically and errorHandler maps it to 409.

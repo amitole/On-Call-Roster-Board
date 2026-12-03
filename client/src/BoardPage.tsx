@@ -39,6 +39,7 @@ export default function BoardPage() {
       {me?.role === 'admin' && <GapsWarning />}
       <TodayCard />
       {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
+      {me?.role === 'member' && <ShiftsTable mine />}
       <ShiftsTable onEdit={setEditing} />
       <MembersTable />
       {editing && <ShiftForm key={editing === 'new' ? 'new' : editing.id} shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}

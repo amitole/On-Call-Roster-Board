@@ -71,6 +71,7 @@ export const api = {
   me: () => request<Me>('/api/auth/me'),
   today: () => request<Shift[]>('/api/shifts/today'),
   shifts: (page: number) => request<Page<Shift>>(paged('/api/shifts', page)),
+  myShifts: (page: number) => request<Page<Shift>>(paged('/api/shifts/mine', page)),
   createShift: (body: ShiftInput) => request<Shift>('/api/shifts', { method: 'POST', json: body }),
   updateShift: (id: number, body: ShiftInput) => request<Shift>(`/api/shifts/${id}`, { method: 'PUT', json: body }),
   deleteShift: (id: number) => request<void>(`/api/shifts/${id}`, { method: 'DELETE' }),
