@@ -1,4 +1,4 @@
-<!-- CI badge: add after pushing to GitHub -->
+[![CI](https://github.com/amitole/On-Call-Roster-Board/actions/workflows/ci.yml/badge.svg)](https://github.com/amitole/On-Call-Roster-Board/actions/workflows/ci.yml)
 
 # On-Call Roster Board
 
