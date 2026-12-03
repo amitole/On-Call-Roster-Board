@@ -1,0 +1,84 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, ApiError, ROSTER_KEYS, type MemberInput } from './api';
+
+type FieldErrors = Record<string, string[] | undefined>;
+
+const empty: MemberInput = { name: '', email: '', phone: '', title: '', role: 'member', password: '' };
+
+export default function MemberForm({ onClose }: { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  // StrictMode runs effects twice in dev; showModal() throws if already open
+  useEffect(() => {
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+  }, []);
+  const [form, setForm] = useState(empty);
+  const set = (k: keyof MemberInput) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+
+  const save = useMutation({
+    mutationFn: () => api.createMember({ ...form, phone: form.phone?.trim() || null }),
+    onSuccess: async () => {
+      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+      onClose();
+    },
+  });
+
+  const fieldErrors: FieldErrors =
+    save.error instanceof ApiError
+      ? ((save.error.details as { fieldErrors?: FieldErrors } | undefined)?.fieldErrors ?? {})
+      : {};
+  const fieldError = (name: string) => fieldErrors[name]?.map((m) => <span key={m} className="error">{m}</span>);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.reset();
+    save.mutate();
+  };
+
+  return (
+    <dialog ref={dialogRef} className="dialog" aria-labelledby="member-form-title" onClose={onClose}>
+      <form onSubmit={submit}>
+        <h2 id="member-form-title">Add team member</h2>
+        <label>
+          Name
+          <input autoFocus required maxLength={100} value={form.name} onChange={set('name')} />
+          {fieldError('name')}
+        </label>
+        <label>
+          Email
+          <input type="email" required value={form.email} onChange={set('email')} />
+          {fieldError('email')}
+        </label>
+        <label>
+          Phone
+          <input type="tel" maxLength={30} value={form.phone ?? ''} onChange={set('phone')} />
+          {fieldError('phone')}
+        </label>
+        <label>
+          Title
+          <input required maxLength={100} placeholder="e.g. Backend Engineer" value={form.title} onChange={set('title')} />
+          {fieldError('title')}
+        </label>
+        <label>
+          Role
+          <select value={form.role} onChange={set('role')}>
+            <option value="member">Member (view only)</option>
+            <option value="admin">Admin (can edit the roster)</option>
+          </select>
+          {fieldError('role')}
+        </label>
+        <label>
+          Initial password
+          <input type="password" required minLength={8} maxLength={72} autoComplete="new-password" value={form.password} onChange={set('password')} />
+          {fieldError('password')}
+        </label>
+        {save.isError && <p className="error">{save.error.message}</p>}
+        <div className="form-actions">
+          <button type="button" className="secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Add member'}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

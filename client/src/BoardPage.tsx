@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, useMe, type Shift } from './api';
+import GapsWarning from './GapsWarning';
 import MembersTable from './MembersTable';
 import ShiftForm from './ShiftForm';
 import ShiftsTable from './ShiftsTable';
@@ -35,6 +36,7 @@ export default function BoardPage() {
           <button disabled={loggingOut} onClick={logout}>Logout</button>
         </div>
       </header>
+      {me?.role === 'admin' && <GapsWarning />}
       <TodayCard />
       {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
       <ShiftsTable onEdit={setEditing} />

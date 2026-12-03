@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, useMe, type Shift } from './api';
+import { api, ROSTER_KEYS, useMe, type Shift } from './api';
 import Pagination from './Pagination';
 
 export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) {
@@ -17,7 +17,7 @@ export default function ShiftsTable({ onEdit }: { onEdit: (s: Shift) => void }) 
     mutationFn: api.deleteShift,
     onSuccess: async () => {
       if (page > 1 && data?.items.length === 1) setPage(page - 1);
-      await Promise.all(['shifts', 'today', 'members'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
     },
   });
 

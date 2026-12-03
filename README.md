@@ -2,7 +2,7 @@
 
 # On-Call Roster Board
 
-A small full-stack app for managing team on-call shifts: team members with contact details, a paginated list of shifts, a card showing who is on call today, and add / edit / delete for shifts (admins only).
+A small full-stack app for managing team on-call shifts: team members with contact details, a paginated list of shifts, a card showing who is on call today, add / edit / delete for shifts, and adding / removing team members (admins only).
 
 Stack: React + TypeScript (Vite, TanStack Query) · Node.js + Express 5 + TypeScript · PostgreSQL 16 (`pg`, plain SQL) · Docker Compose · GitHub Actions.
 
@@ -34,7 +34,8 @@ To start over with a fresh database: `docker compose down -v`, then `docker comp
 
 - **On call today**: a card with two people. The seed creates shifts relative to the current date, so there is always an active shift, even on a volume created on an earlier day (on every start, if no shift covers today, the seed adds a one-day shift for the first member).
 - **Shifts**: a paginated table (25 seeded shifts, past and future). Rows that include today are highlighted. Current and upcoming shifts come first, then past ones.
-- **Team members**: a paginated table with title, email, phone and each member's next on-call date.
+- **Team members**: a paginated table with title, email, phone and each member's next on-call date. Admins see *Add member* (with role and an initial password the admin passes on) and *Remove* on every row except their own.
+- **Uncovered days warning (admins)**: removing a member also deletes their shifts. If that leaves a day between today and the last scheduled shift with nobody on call, a warning above the board lists those days; it disappears once they're covered. Try removing someone with an upcoming shift.
 - **Overlap is rejected**: as admin, click *Add shift*, pick one of the people in the "On call today" card and today's date. The form shows the server's 409 error: *This member already has a shift overlapping these dates*. A different member on the same dates is accepted.
 - As `member@oncall.dev` the board is read-only: no *Add shift*, *Edit* or *Delete* buttons (and the API returns 403 if called directly).
 
@@ -64,13 +65,14 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 - **A conflict means the same member with overlapping dates.** Two different people on the same days is allowed (primary + backup; the assignment says "the person (or people)").
 - **Past shifts can be created and edited**, to correct history.
 - **Members are view-only**; only admins write shifts. The UI hides the buttons, and the API enforces it with 403.
-- **Team members come from the seed.** There is no member management or sign-up; the assignment only asks for shift CRUD.
+- **Admins manage the team.** There is no self sign-up: an admin adds a member with an initial password and hands it over. An admin can't remove themselves, so there is always at least one admin. Removing a member deletes their shifts (the alternative, blocking the removal, was rejected in favour of the uncovered-days warning).
+- **"Uncovered" means a day from today up to the last scheduled shift** (capped at a year ahead) with no shift. Days after the last shift aren't reported, otherwise the warning would never go away.
 - **One time zone for the whole team** (`APP_TIMEZONE`), not per user.
 - **Demo data is only inserted when `SEED_ON_START=true`**, which only `docker-compose.yml` sets. Members and shifts are inserted only if the `members` table is empty, so restarts don't duplicate data.
 
 ## Known limitations / what I'd do at scale
 
-- **Tokens can't be revoked.** The role is inside the JWT, so after a role change the old role stays valid for up to 8 hours, and logout only clears the cookie (a copied token still works until it expires). Fix: short-lived access token + refresh token, or a token denylist.
+- **Logout doesn't revoke the token.** Every request re-reads the member's role from the DB (one primary-key lookup), so a removed member loses access and a demoted admin loses write access immediately. But logout only clears the cookie: a copied token still works until it expires (8h). Fix: short-lived access token + refresh token, or a token denylist.
 - **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis).
 - **`schema.sql` instead of migrations.** Fine for a fixed schema; a growing project needs a migrations tool (e.g. node-pg-migrate) with versioned, reversible changes.
 - **OFFSET pagination** gets slower on deep pages of large tables. At scale: keyset (cursor) pagination on the sort columns.
@@ -128,6 +130,9 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 | DELETE | `/api/shifts/:id` | admin | 204; 404 if missing |
 | GET | `/api/members?page=&pageSize=` | logged in | members (no password hash) with `nextOnCall` |
 | GET | `/api/members/options` | logged in | `[{id, name}]` for the shift form's select |
+| POST | `/api/members` | admin | `{name, email, phone?, title, role, password}` → 201; 409 `EMAIL_TAKEN` |
+| DELETE | `/api/members/:id` | admin | 204, also deletes their shifts; 400 `CANNOT_REMOVE_SELF`; 404 |
+| GET | `/api/shifts/gaps` | logged in | `[{startDate, endDate}]` ranges from today to the last shift with nobody on call |
 
 ## Project layout
 

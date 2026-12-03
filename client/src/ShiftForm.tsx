@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, type Shift } from './api';
+import { api, ROSTER_KEYS, ApiError, type Shift } from './api';
 
 type FieldErrors = Record<string, string[] | undefined>;
 
@@ -24,7 +24,7 @@ export default function ShiftForm({ shift, onClose }: { shift: Shift | null; onC
       return shift ? api.updateShift(shift.id, body) : api.createShift(body);
     },
     onSuccess: async () => {
-      await Promise.all(['shifts', 'today', 'members'].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
       onClose();
     },
   });

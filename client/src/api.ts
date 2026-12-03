@@ -27,6 +27,10 @@ export type Member = {
 
 export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
 
+export type MemberInput = { name: string; email: string; phone: string | null; title: string; role: 'admin' | 'member'; password: string };
+
+export type Gap = { startDate: string; endDate: string };
+
 export type ShiftInput = { memberId: number; startDate: string; endDate: string; note?: string | null };
 
 export class ApiError extends Error {
@@ -71,7 +75,13 @@ export const api = {
   updateShift: (id: number, body: ShiftInput) => request<Shift>(`/api/shifts/${id}`, { method: 'PUT', json: body }),
   deleteShift: (id: number) => request<void>(`/api/shifts/${id}`, { method: 'DELETE' }),
   members: (page: number) => request<Page<Member>>(paged('/api/members', page)),
+  createMember: (body: MemberInput) => request<Member>('/api/members', { method: 'POST', json: body }),
+  deleteMember: (id: number) => request<void>(`/api/members/${id}`, { method: 'DELETE' }),
+  gaps: () => request<Gap[]>('/api/shifts/gaps'),
   memberOptions: () => request<{ id: number; name: string }[]>('/api/members/options'),
 };
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: api.me });
+
+// Everything that can change when shifts or members change
+export const ROSTER_KEYS = ['shifts', 'today', 'members', 'memberOptions', 'gaps'];
