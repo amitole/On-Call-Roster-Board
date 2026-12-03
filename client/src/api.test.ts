@@ -27,10 +27,10 @@ describe('request', () => {
   });
 
   it('maps the API error shape to ApiError', async () => {
-    mockFetch(409, { error: { code: 'SHIFT_OVERLAP', message: 'overlap' } });
+    mockFetch(409, { error: { code: 'SHIFT_CONFLICT', message: 'overlap' } });
     const err = await request('/api/x').catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({ status: 409, code: 'SHIFT_OVERLAP', message: 'overlap' });
+    expect(err).toMatchObject({ status: 409, code: 'SHIFT_CONFLICT', message: 'overlap' });
   });
 
   it('falls back to UNKNOWN when the error body is not JSON', async () => {

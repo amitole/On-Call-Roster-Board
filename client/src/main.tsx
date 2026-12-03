@@ -9,10 +9,12 @@ import './styles.css';
 // An expired session on any call except /me itself resets /me: its cached user is dropped and the refetch
 // (now 401) makes RequireAuth redirect to /login. invalidate would keep the stale user, and LoginPage would
 // send it straight back to the board in a loop.
+// A wrong password is a 401 too, but there is no session to reset.
+// A 403 means our role changed (e.g. demoted while the board is open): refetch /me so admin buttons disappear.
 const onError = (error: Error, queryKey?: readonly unknown[]) => {
-  if (error instanceof ApiError && error.status === 401 && queryKey?.[0] !== 'me') {
-    void queryClient.resetQueries({ queryKey: ['me'] });
-  }
+  if (!(error instanceof ApiError) || queryKey?.[0] === 'me') return;
+  if (error.status === 401 && error.code !== 'INVALID_CREDENTIALS') void queryClient.resetQueries({ queryKey: ['me'] });
+  if (error.status === 403) void queryClient.invalidateQueries({ queryKey: ['me'] });
 };
 
 const queryClient: QueryClient = new QueryClient({

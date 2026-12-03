@@ -2,7 +2,7 @@
 
 # On-Call Roster Board
 
-A small full-stack app for managing team on-call shifts: team members with contact details, a paginated list of shifts, a card showing who is on call today, add / edit / delete for shifts, and adding / removing team members (admins only).
+A small full-stack app for managing team on-call shifts: team members with contact details, a paginated list of shifts, a card showing who is on call today, add / edit / delete for shifts, and adding / editing / removing team members (admins only).
 
 Stack: React + TypeScript (Vite, TanStack Query) · Node.js + Express 5 + TypeScript · PostgreSQL 16 (`pg`, plain SQL) · Docker Compose · GitHub Actions.
 
@@ -23,7 +23,7 @@ Demo accounts (password for both: `Passw0rd!`):
 
 | Email | Role | Can do |
 |---|---|---|
-| `admin@oncall.dev` | admin | view everything, add / edit / delete shifts |
+| `admin@oncall.dev` | admin | view everything, add / edit / delete shifts, add / edit / remove team members |
 | `member@oncall.dev` | member | view only |
 
 Ports used on the host: `8080` (app) and `5433` (Postgres, bound to `127.0.0.1` only and used for local dev and tests; mapped to 5433 so it does not clash with a local Postgres on 5432). If either is taken, set `APP_PORT` / `DB_PORT` in `.env` (e.g. `APP_PORT=8081`); if you change `DB_PORT`, change the port in `DATABASE_URL` / `TEST_DATABASE_URL` too.
@@ -58,7 +58,7 @@ The assignment leaves several decisions open. These are the ones I made and why.
 | Express 5 | Rejected promises from async handlers reach the error middleware without wrappers, so DB errors (409 etc.) are mapped consistently. |
 | One error shape: `{ "error": { "code", "message", "details?" } }` | One central handler maps zod errors (400), Postgres constraint errors and exclusion-check deadlocks (409 / 400), bad JSON (400), oversized body (413, also from nginx at 1 MB), 401 / 403 / 404, an unreachable database (503), and everything else to 500 without leaking a stack trace. |
 
-Other security details: passwords hashed with `bcryptjs`; the same error message (and the same bcrypt cost, using a dummy hash) for unknown email and wrong password; login rate limit (10 attempts / 15 min per IP, with `trust proxy` so the limit is per client and not per nginx); `helmet`; 10 KB JSON body limit; all input (bodies, query, params) validated with `zod`, including real calendar dates (`2026-02-30` is rejected); environment variables validated at startup (the server refuses to start with a `JWT_SECRET` under 32 characters or an invalid `APP_TIMEZONE`). `/health` runs `SELECT 1` and returns 503 if the database is down. The server shuts down gracefully on `SIGTERM`.
+Other security details: passwords hashed with `bcryptjs`; the same error message (and the same bcrypt cost, using a dummy hash) for unknown email and wrong password; login rate limit (10 attempts / 15 min per IP, with `trust proxy` so the limit is per client and not per nginx); `helmet`; 10 KB JSON body limit; all input (bodies, query, params) validated with `zod`, including real calendar dates (`2026-02-30` is rejected); environment variables validated at startup (the server refuses to start with a `JWT_SECRET` under 32 characters or an invalid `APP_TIMEZONE`). There is no shared demo `JWT_SECRET`: `.env.example` leaves it empty, and the server then generates a random one per start (logged as a warning), so nobody can forge tokens with a value published in the repo. The cost is that sessions end when the server restarts; set your own `JWT_SECRET` (`openssl rand -hex 32`) to keep them, or to run several instances. `/health` runs `SELECT 1` and returns 503 if the database is down. The server shuts down gracefully on `SIGTERM`.
 
 ## Assumptions
 
@@ -80,7 +80,7 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 - **Indexes.** "Who covers day X" (today card, uncovered days) uses a GiST index on `daterange(start_date, end_date)`, and the overlap constraint has its own index on `(member_id, daterange)`. The full shifts list sorts on dates without a dedicated index; at large volume add a btree on `(end_date, start_date)`.
 - **OFFSET pagination** gets slower on deep pages of large tables. At scale: keyset (cursor) pagination on the sort columns.
 - **Migrate and seed run on server startup.** Both take a Postgres advisory lock, so several replicas starting together on a fresh database don't race. At scale they should still be a separate deploy step (a one-off job), not something every instance does on boot.
-- No UI tests; tests cover the server, where the risk is.
+- No component or end-to-end UI tests: the client has unit tests for the API wrapper and date formatting, and the server, where the risk is, has the integration tests.
 
 ## Local development without Docker
 
@@ -179,7 +179,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
         ├── TodayCard.tsx
         ├── ShiftsTable.tsx     all shifts, or "my shifts" for members
         ├── ShiftForm.tsx
-        ├── MembersTable.tsx    members, add / remove for admins
+        ├── MembersTable.tsx    members; add / edit / remove for admins
         ├── MemberForm.tsx
         └── Pagination.tsx
 ```
