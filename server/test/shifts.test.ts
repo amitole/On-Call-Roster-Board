@@ -175,6 +175,12 @@ describe('shifts', () => {
     expect((await post(shift(ids.member, '2030-01-01', '2030-01-31'))).status).toBe(201);
   });
 
+  it('a page number past 1,000,000 → 400 with a field error (rejected before it reaches the DB)', async () => {
+    const res = await request(app).get('/api/shifts?page=99999999999999999999').set('Cookie', adminCookie);
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.fieldErrors.page).toBeDefined();
+  });
+
   it('PUT/DELETE /api/shifts/abc → 400 VALIDATION_ERROR', async () => {
     for (const res of [await put('abc', shift(ids.member, t, t)), await del('abc')]) {
       expect(res.status).toBe(400);

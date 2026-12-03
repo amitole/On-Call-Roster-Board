@@ -11,7 +11,7 @@ export const isoDate = z
 const digits = z.string().regex(/^\d+$/).transform(Number);
 
 export const pageQuery = z.object({
-  page: digits.pipe(z.number().min(1)).default(1),
+  page: digits.pipe(z.number().min(1).max(1_000_000)).default(1),
   pageSize: digits.pipe(z.number().min(1).max(100)).default(10),
 });
 

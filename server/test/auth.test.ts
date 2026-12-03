@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pool } from '../src/db';
 import { createApp } from '../src/app';
 import { login, resetDb } from './helpers';
 
@@ -83,6 +84,17 @@ describe('auth', () => {
       const res = await request(limited).post('/api/auth/login').send(creds);
       expect(res.status).toBe(200);
     }
+  });
+
+  it('logins that fail with 503 (DB down) do not count toward the rate limit', async () => {
+    const limited = createApp({ loginLimit: 2 });
+    const down = vi.spyOn(pool, 'query').mockRejectedValue(Object.assign(new Error('down'), { code: 'ECONNREFUSED' }));
+    try {
+      for (let i = 0; i < 3; i++) expect((await request(limited).post('/api/auth/login').send(creds)).status).toBe(503);
+    } finally {
+      down.mockRestore();
+    }
+    expect((await request(limited).post('/api/auth/login').send(creds)).status).toBe(200);
   });
 
   it('login normalises email case', async () => {

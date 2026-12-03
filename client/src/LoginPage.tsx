@@ -17,7 +17,8 @@ export default function LoginPage() {
     },
   });
 
-  if (me.data) return <Navigate to="/" replace />;
+  // isSuccess, not just data: after a 401 the query can still hold the previous user alongside the error
+  if (me.isSuccess) return <Navigate to="/" replace />;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

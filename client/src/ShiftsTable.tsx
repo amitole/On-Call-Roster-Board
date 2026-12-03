@@ -1,22 +1,29 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { api, fmtDate, ROSTER_KEYS, useMe, type Member, type Shift } from './api';
+import { useEffect, useState } from 'react';
+import { api, fmtDate, ROSTER_KEYS, useMe, type Shift } from './api';
 import Pagination from './Pagination';
 
 // mine: only the logged-in user's shifts (read-only section shown to non-admins)
-// filter: only that member's shifts (picked in the members table); onClearFilter shows everyone again
-export default function ShiftsTable({ onEdit, mine = false, filter, onClearFilter }: {
+// filterId: only that member's shifts (picked in the members table); onClearFilter shows everyone again
+export default function ShiftsTable({ onEdit, mine = false, filterId, onClearFilter }: {
   onEdit?: (s: Shift) => void;
   mine?: boolean;
-  filter?: Member | null;
+  filterId?: number | null;
   onClearFilter?: () => void;
 }) {
   const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
   const isAdmin = useMe().data?.role === 'admin' && !mine;
+  // The name comes from the live member list, so a rename shows up and a removed member clears the filter
+  const options = useQuery({ queryKey: ['memberOptions'], queryFn: api.memberOptions, enabled: filterId != null });
+  const filterName = options.data?.find((m) => m.id === filterId)?.name;
+  useEffect(() => {
+    if (filterId != null && options.isSuccess && !filterName) onClearFilter?.();
+  }, [filterId, options.isSuccess, filterName, onClearFilter]);
+
   const { data, isPending, isError } = useQuery({
-    queryKey: ['shifts', mine ? 'mine' : 'all', filter?.id ?? null, page],
-    queryFn: () => (mine ? api.myShifts(page) : api.shifts(page, filter?.id)),
+    queryKey: ['shifts', mine ? 'mine' : 'all', filterId ?? null, page],
+    queryFn: () => (mine ? api.myShifts(page) : api.shifts(page, filterId ?? undefined)),
     placeholderData: keepPreviousData,
   });
 
@@ -35,8 +42,8 @@ export default function ShiftsTable({ onEdit, mine = false, filter, onClearFilte
   return (
     <section className="panel">
       <div className="panel-header">
-        <h2 id={mine ? undefined : 'all-shifts'}>{mine ? 'My shifts' : filter ? `Shifts of ${filter.name}` : 'All shifts'}</h2>
-        {filter && <button className="secondary" onClick={onClearFilter}>Show everyone</button>}
+        <h2 id={mine ? undefined : 'all-shifts'}>{mine ? 'My shifts' : filterId != null ? `Shifts of ${filterName ?? '…'}` : 'All shifts'}</h2>
+        {filterId != null && <button className="secondary" onClick={onClearFilter}>Show everyone</button>}
       </div>
       {isPending && <p>Loading…</p>}
       {isError && <p className="error">Failed to load shifts.</p>}

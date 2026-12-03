@@ -14,10 +14,10 @@ export default function BoardPage() {
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [editing, setEditing] = useState<Shift | 'new' | null>(null);
-  const [filter, setFilter] = useState<Member | null>(null);
+  const [filterId, setFilterId] = useState<number | null>(null);
 
   const showShiftsOf = (m: Member) => {
-    setFilter(m);
+    setFilterId(m.id);
     document.getElementById('all-shifts')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -47,7 +47,7 @@ export default function BoardPage() {
       {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
       {me?.role === 'member' && <ShiftsTable mine />}
       {/* key: a new filter starts again from page 1 */}
-      <ShiftsTable key={filter?.id ?? 'all'} onEdit={setEditing} filter={filter} onClearFilter={() => setFilter(null)} />
+      <ShiftsTable key={filterId ?? 'all'} onEdit={setEditing} filterId={filterId} onClearFilter={() => setFilterId(null)} />
       <MembersTable onSelect={showShiftsOf} />
       {editing && <ShiftForm key={editing === 'new' ? 'new' : editing.id} shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </main>

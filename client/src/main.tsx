@@ -6,10 +6,12 @@ import { ApiError } from './api';
 import App from './App';
 import './styles.css';
 
-// An expired session on any call except /me itself refetches /me (now 401), so RequireAuth redirects to /login.
+// An expired session on any call except /me itself resets /me: its cached user is dropped and the refetch
+// (now 401) makes RequireAuth redirect to /login. invalidate would keep the stale user, and LoginPage would
+// send it straight back to the board in a loop.
 const onError = (error: Error, queryKey?: readonly unknown[]) => {
   if (error instanceof ApiError && error.status === 401 && queryKey?.[0] !== 'me') {
-    void queryClient.invalidateQueries({ queryKey: ['me'] });
+    void queryClient.resetQueries({ queryKey: ['me'] });
   }
 };
 

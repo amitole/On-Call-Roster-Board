@@ -39,6 +39,8 @@ const createLoginLimiter = (limit?: number) =>
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skipSuccessfulRequests: true,
+    // A 5xx (e.g. DB down) isn't a failed guess: don't let an outage lock users out
+    requestWasSuccessful: (_req, res) => res.statusCode < 400 || res.statusCode >= 500,
     handler: (_req, _res, next) => next(new HttpError(429, 'TOO_MANY_REQUESTS', 'Too many login attempts, try again later')),
   });
 
