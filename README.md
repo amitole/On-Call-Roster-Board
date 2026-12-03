@@ -114,6 +114,12 @@ cd server && npm ci && npm test
 
 They cover login (success, failure, rate limit), 401 / 403 (including a removed member and a demoted admin losing access immediately), date validation and bounds, overlap → 409 (including two concurrent requests), "today", pagination, adding, editing and removing members, filtering shifts by member, uncovered days, "my shifts", the seed, and `/health`.
 
+Client unit tests (vitest, no database needed) cover the API wrapper (JSON body, 204, mapping the error shape to `ApiError`) and date formatting:
+
+```bash
+cd client && npm ci && npm test
+```
+
 Lint, typecheck and build (also what CI runs, in both `server/` and `client/`): `npm run lint`, `npm run typecheck`, `npm run build`.
 
 ## API overview
