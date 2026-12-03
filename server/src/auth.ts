@@ -43,17 +43,20 @@ const createLoginLimiter = (limit?: number) =>
     handler: (_req, _res, next) => next(new HttpError(429, 'TOO_MANY_REQUESTS', 'Too many login attempts, try again later')),
   });
 
-export const requireAuth: RequestHandler = (req, _res, next) => {
+// The role is read from the DB on every request, so a removed or demoted member loses access at once
+// instead of keeping it until the JWT expires.
+export const requireAuth: RequestHandler = async (req, _res, next) => {
+  let id: number;
   try {
-    const payload = jwt.verify(req.cookies?.token ?? '', env.JWT_SECRET, { algorithms: ['HS256'] });
-    const id = Number(payload.sub);
-    const role = (payload as jwt.JwtPayload).role;
-    if (!Number.isInteger(id) || (role !== 'admin' && role !== 'member')) throw new Error('bad payload');
-    req.user = { id, role };
-    next();
+    id = Number((jwt.verify(req.cookies?.token ?? '', env.JWT_SECRET, { algorithms: ['HS256'] }) as jwt.JwtPayload).sub);
+    if (!Number.isInteger(id)) throw new Error('bad payload');
   } catch {
-    next(new HttpError(401, 'UNAUTHENTICATED', 'Authentication required'));
+    return next(new HttpError(401, 'UNAUTHENTICATED', 'Authentication required'));
   }
+  const { rows } = await pool.query('SELECT role FROM members WHERE id = $1', [id]);
+  if (!rows[0]) return next(new HttpError(401, 'UNAUTHENTICATED', 'Authentication required'));
+  req.user = { id, role: rows[0].role };
+  next();
 };
 
 export const requireAdmin: RequestHandler = (req, _res, next) => {

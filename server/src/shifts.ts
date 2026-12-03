@@ -42,6 +42,25 @@ shiftsRouter.get('/today', async (_req, res) => {
   res.json(rows);
 });
 
+// Uncovered days from today to the last scheduled shift, merged into ranges (gaps-and-islands).
+// Today is always checked, so an empty roster reports today as a gap.
+// ponytail: horizon capped at one year so a far-future shift can't make this scan millions of days.
+shiftsRouter.get('/gaps', async (_req, res) => {
+  const { rows } = await pool.query(
+    `WITH t AS (SELECT ${todaySql('$1')} AS today),
+     days AS (
+       SELECT d::date AS d FROM t,
+         generate_series(t.today, least(greatest(t.today, (SELECT max(end_date) FROM shifts)), t.today + 365), interval '1 day') d
+       WHERE NOT EXISTS (SELECT 1 FROM shifts s WHERE d::date BETWEEN s.start_date AND s.end_date)
+     )
+     SELECT min(d) AS "startDate", max(d) AS "endDate"
+     FROM (SELECT d, d - (row_number() OVER (ORDER BY d))::int AS grp FROM days) x
+     GROUP BY grp ORDER BY 1`,
+    [env.APP_TIMEZONE],
+  );
+  res.json(rows);
+});
+
 shiftsRouter.get('/', async (req, res) => {
   const q = pageQuery.parse(req.query);
   const today = todaySql('$1');
