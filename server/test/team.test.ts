@@ -4,7 +4,7 @@ import { createApp } from '../src/app';
 import { pool } from '../src/db';
 import { addDays, login, resetDb, today } from './helpers';
 
-const app = createApp();
+const app = createApp({ loginLimit: 1000 });
 let adminCookie: string;
 let memberCookie: string;
 let ids: { admin: number; member: number; member2: number };
@@ -116,5 +116,43 @@ describe('my shifts', () => {
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0]).toMatchObject({ memberId: member.id, startDate: addDays(t, 5) });
     expect((await request(app).get('/api/shifts/mine')).status).toBe(401);
+  });
+});
+
+describe('edit member and filter shifts', () => {
+  const put = (id: number, body: object, cookie: string) => request(app).put(`/api/members/${id}`).set('Cookie', cookie).send(body);
+  const details = { name: 'Member Renamed', email: 'Renamed@test.dev', phone: '050-9999999', title: 'SRE', role: 'admin' };
+
+  it('admin edits a member: details and role change, shifts are kept', async () => {
+    const { member } = await resetDb();
+    const admin = await login(app, 'admin@test.dev');
+    const t = await today();
+    await addShift(member.id, addDays(t, 2), addDays(t, 3));
+    const res = await put(member.id, details, admin);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ ...details, email: 'renamed@test.dev', nextOnCall: addDays(t, 2) });
+    expect((await pool.query('SELECT count(*)::int AS n FROM shifts')).rows[0].n).toBe(1);
+  });
+
+  it('edit rules: duplicate email 409, own role 400, own details OK, missing 404, member 403', async () => {
+    const { admin, member, member2 } = await resetDb();
+    const adminCookie = await login(app, 'admin@test.dev');
+    expect((await put(member.id, { ...details, email: 'member2@test.dev' }, adminCookie)).body.error.code).toBe('EMAIL_TAKEN');
+    expect((await put(admin.id, { ...details, role: 'member' }, adminCookie)).body.error.code).toBe('CANNOT_CHANGE_OWN_ROLE');
+    expect((await put(admin.id, { ...details, email: 'admin@test.dev' }, adminCookie)).status).toBe(200);
+    expect((await put(99999, details, adminCookie)).status).toBe(404);
+    expect((await put(member2.id, details, await login(app, 'member@test.dev'))).status).toBe(403);
+  });
+
+  it('GET /api/shifts?memberId= returns only that member; a bad memberId is 400', async () => {
+    const { member, member2 } = await resetDb();
+    const cookie = await login(app, 'member@test.dev');
+    const t = await today();
+    await addShift(member.id, t, t);
+    await addShift(member2.id, t, t);
+    const res = await request(app).get(`/api/shifts?memberId=${member2.id}`).set('Cookie', cookie);
+    expect(res.body.total).toBe(1);
+    expect(res.body.items[0].memberId).toBe(member2.id);
+    expect((await request(app).get('/api/shifts?memberId=abc').set('Cookie', cookie)).status).toBe(400);
   });
 });

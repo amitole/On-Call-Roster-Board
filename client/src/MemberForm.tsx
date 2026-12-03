@@ -1,23 +1,28 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, ROSTER_KEYS, type MemberInput } from './api';
+import { api, ApiError, ROSTER_KEYS, useMe, type Member, type MemberInput } from './api';
 
 type FieldErrors = Record<string, string[] | undefined>;
 
 const empty: MemberInput = { name: '', email: '', phone: '', title: '', role: 'member', password: '' };
 
-export default function MemberForm({ onClose }: { onClose: () => void }) {
+// member: edit that member (no password field); otherwise add a new one
+export default function MemberForm({ member, onClose }: { member?: Member; onClose: () => void }) {
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   // StrictMode runs effects twice in dev; showModal() throws if already open
   useEffect(() => {
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }, []);
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState<MemberInput>(member ? { ...member, phone: member.phone ?? '', password: '' } : empty);
+  const isSelf = member?.id === useMe().data?.id;
   const set = (k: keyof MemberInput) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   const save = useMutation({
-    mutationFn: () => api.createMember({ ...form, phone: form.phone?.trim() || null }),
+    mutationFn: () => {
+      const { password, ...details } = { ...form, phone: form.phone?.trim() || null };
+      return member ? api.updateMember(member.id, details) : api.createMember({ ...details, password });
+    },
     onSuccess: async () => {
       await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
       onClose();
@@ -39,7 +44,7 @@ export default function MemberForm({ onClose }: { onClose: () => void }) {
   return (
     <dialog ref={dialogRef} className="dialog" aria-labelledby="member-form-title" onClose={onClose}>
       <form onSubmit={submit}>
-        <h2 id="member-form-title">Add team member</h2>
+        <h2 id="member-form-title">{member ? 'Edit team member' : 'Add team member'}</h2>
         <label>
           Name
           <input autoFocus required maxLength={100} value={form.name} onChange={set('name')} />
@@ -62,21 +67,21 @@ export default function MemberForm({ onClose }: { onClose: () => void }) {
         </label>
         <label>
           Role
-          <select value={form.role} onChange={set('role')}>
+          <select value={form.role} onChange={set('role')} disabled={isSelf} title={isSelf ? 'You cannot change your own role' : undefined}>
             <option value="member">Member (view only)</option>
             <option value="admin">Admin (can edit the roster)</option>
           </select>
           {fieldError('role')}
         </label>
-        <label>
+        {!member && <label>
           Initial password
           <input type="password" required minLength={8} maxLength={72} autoComplete="new-password" value={form.password} onChange={set('password')} />
           {fieldError('password')}
-        </label>
+        </label>}
         {save.isError && <p className="error">{save.error.message}</p>}
         <div className="form-actions">
           <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Add member'}</button>
+          <button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : member ? 'Save' : 'Add member'}</button>
         </div>
       </form>
     </dialog>

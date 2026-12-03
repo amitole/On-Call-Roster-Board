@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, useMe, type Shift } from './api';
+import { api, useMe, type Member, type Shift } from './api';
 import GapsWarning from './GapsWarning';
 import MembersTable from './MembersTable';
 import ShiftForm from './ShiftForm';
@@ -14,6 +14,12 @@ export default function BoardPage() {
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [editing, setEditing] = useState<Shift | 'new' | null>(null);
+  const [filter, setFilter] = useState<Member | null>(null);
+
+  const showShiftsOf = (m: Member) => {
+    setFilter(m);
+    document.getElementById('all-shifts')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const logout = async () => {
     setLoggingOut(true);
@@ -40,8 +46,9 @@ export default function BoardPage() {
       <TodayCard />
       {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
       {me?.role === 'member' && <ShiftsTable mine />}
-      <ShiftsTable onEdit={setEditing} />
-      <MembersTable />
+      {/* key: a new filter starts again from page 1 */}
+      <ShiftsTable key={filter?.id ?? 'all'} onEdit={setEditing} filter={filter} onClearFilter={() => setFilter(null)} />
+      <MembersTable onSelect={showShiftsOf} />
       {editing && <ShiftForm key={editing === 'new' ? 'new' : editing.id} shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </main>
   );

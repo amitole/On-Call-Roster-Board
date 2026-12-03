@@ -39,7 +39,6 @@ const createLoginLimiter = (limit?: number) =>
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skipSuccessfulRequests: true,
-    skip: () => env.NODE_ENV === 'test' && limit === undefined,
     handler: (_req, _res, next) => next(new HttpError(429, 'TOO_MANY_REQUESTS', 'Too many login attempts, try again later')),
   });
 
@@ -77,7 +76,7 @@ export function authRouter(loginLimit?: number) {
     const ok = await bcrypt.compare(password, member?.password_hash ?? DUMMY_HASH);
     if (!member || !ok) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
 
-    const token = jwt.sign({ sub: String(member.id), role: member.role }, env.JWT_SECRET, {
+    const token = jwt.sign({ sub: String(member.id) }, env.JWT_SECRET, {
       algorithm: 'HS256',
       expiresIn: '8h',
     });

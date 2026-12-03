@@ -34,7 +34,7 @@ To start over with a fresh database: `docker compose down -v`, then `docker comp
 
 - **On call today**: a card with two people. The seed creates shifts relative to the current date, so there is always an active shift, even on a volume created on an earlier day (on every start, if no shift covers today, the seed adds a one-day shift for the first member).
 - **Shifts**: a paginated table (25 seeded shifts, past and future). Rows that include today are highlighted. Current and upcoming shifts come first, then past ones.
-- **Team members**: a paginated table with title, email, phone and each member's next on-call date. Admins see *Add member* (with role and an initial password the admin passes on) and *Remove* on every row except their own.
+- **Team members**: a paginated table with title, email, phone and each member's next on-call date. Click a member's name to see all of their shifts in the shifts table (*Show everyone* clears it). Admins see *Add member* (with role and an initial password the admin passes on), *Edit* (contact details and role; an admin can't change their own role) and *Remove* on every row except their own.
 - **Uncovered days warning (admins)**: removing a member also deletes their shifts. If that leaves a day between today and the last scheduled shift with nobody on call, a warning above the board lists those days; it disappears once they're covered. Try removing someone with an upcoming shift.
 - **Overlap is rejected**: as admin, click *Add shift*, pick one of the people in the "On call today" card and today's date. The form shows the server's 409 error: *This member already has a shift overlapping these dates*. A different member on the same dates is accepted.
 - As `member@oncall.dev` the board is read-only: no *Add shift*, *Edit* or *Delete* buttons (and the API returns 403 if called directly). Members also get a **My shifts** section with only their own shifts, above *All shifts*.
@@ -74,11 +74,12 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 ## Known limitations / what I'd do at scale
 
 - **Logout doesn't revoke the token.** Every request re-reads the member's role from the DB (one primary-key lookup), so a removed member loses access and a demoted admin loses write access immediately. But logout only clears the cookie: a copied token still works until it expires (8h). Fix: short-lived access token + refresh token, or a token denylist.
+- **No password change.** Admins set the initial password; there is no change-password or reset flow yet (the next step would be forcing a change on first login).
 - **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis).
 - **`schema.sql` instead of migrations.** Fine for a fixed schema; a growing project needs a migrations tool (e.g. node-pg-migrate) with versioned, reversible changes.
 - **Indexes.** "Who covers day X" (today card, uncovered days) uses a GiST index on `daterange(start_date, end_date)`, and the overlap constraint has its own index on `(member_id, daterange)`. The full shifts list sorts on dates without a dedicated index; at large volume add a btree on `(end_date, start_date)`.
 - **OFFSET pagination** gets slower on deep pages of large tables. At scale: keyset (cursor) pagination on the sort columns.
-- **Migrate and seed run on server startup.** At scale they should be a separate deploy step (a one-off job), not something every instance does on boot.
+- **Migrate and seed run on server startup.** Both take a Postgres advisory lock, so several replicas starting together on a fresh database don't race. At scale they should still be a separate deploy step (a one-off job), not something every instance does on boot.
 - No UI tests; tests cover the server, where the risk is.
 
 ## Local development without Docker
@@ -111,7 +112,7 @@ docker compose up -d --wait db
 cd server && npm ci && npm test
 ```
 
-They cover login (success, failure, rate limit), 401 / 403 (including a removed member and a demoted admin losing access immediately), date validation and bounds, overlap → 409 (including two concurrent requests), "today", pagination, adding and removing members, uncovered days, "my shifts", the seed, and `/health`.
+They cover login (success, failure, rate limit), 401 / 403 (including a removed member and a demoted admin losing access immediately), date validation and bounds, overlap → 409 (including two concurrent requests), "today", pagination, adding, editing and removing members, filtering shifts by member, uncovered days, "my shifts", the seed, and `/health`.
 
 Lint, typecheck and build (also what CI runs, in both `server/` and `client/`): `npm run lint`, `npm run typecheck`, `npm run build`.
 
@@ -126,7 +127,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 | POST | `/api/auth/logout` | public | clears the cookie, 204 |
 | GET | `/api/auth/me` | logged in | `{id, name, email, role}` |
 | GET | `/api/shifts/today` | logged in | shifts that include today, with member details |
-| GET | `/api/shifts?page=&pageSize=` | logged in | all shifts with member details and `isToday`; current/upcoming first, then past |
+| GET | `/api/shifts?page=&pageSize=&memberId=` | logged in | all shifts (or one member's, with `memberId`) with member details and `isToday`; current/upcoming first, then past |
 | GET | `/api/shifts/mine?page=&pageSize=` | logged in | the caller's own shifts, same order and shape |
 | POST | `/api/shifts` | admin | `{memberId, startDate, endDate, note?}` → 201; 409 on overlap |
 | PUT | `/api/shifts/:id` | admin | same body (the member can change too); 404 / 409 |
@@ -134,6 +135,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 | GET | `/api/members?page=&pageSize=` | logged in | members (no password hash) with `nextOnCall` |
 | GET | `/api/members/options` | logged in | `[{id, name}]` for the shift form's select |
 | POST | `/api/members` | admin | `{name, email, phone?, title, role, password}` → 201; 409 `EMAIL_TAKEN` |
+| PUT | `/api/members/:id` | admin | same body without `password` → 200; 409 `EMAIL_TAKEN`; 400 `CANNOT_CHANGE_OWN_ROLE`; 404 |
 | DELETE | `/api/members/:id` | admin | 204, also deletes their shifts; 400 `CANNOT_REMOVE_SELF`; 404 |
 | GET | `/api/shifts/gaps` | logged in | `[{startDate, endDate}]` ranges from today to the last shift with nobody on call |
 

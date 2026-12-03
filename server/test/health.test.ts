@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { pool } from '../src/db';
 
-const app = createApp();
+const app = createApp({ loginLimit: 1000 });
 
 describe('health and error shape', () => {
   it('GET /health returns 200 with db ok', async () => {

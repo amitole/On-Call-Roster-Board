@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { login, resetDb } from './helpers';
 
-const app = createApp();
+const app = createApp({ loginLimit: 1000 });
 const creds = { email: 'member@test.dev', password: 'Passw0rd!' };
 
 describe('auth', () => {

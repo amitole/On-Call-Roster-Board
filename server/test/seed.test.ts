@@ -38,7 +38,7 @@ describe('seed', () => {
 
   it('seeded admin can log in with documented password', async () => {
     await seed();
-    const res = await request(createApp()).post('/api/auth/login').send({ email: 'admin@oncall.dev', password: 'Passw0rd!' });
+    const res = await request(createApp({ loginLimit: 1000 })).post('/api/auth/login').send({ email: 'admin@oncall.dev', password: 'Passw0rd!' });
     expect(res.status).toBe(200);
   });
 });

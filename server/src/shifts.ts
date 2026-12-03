@@ -92,8 +92,11 @@ async function listShifts(query: unknown, memberId?: number) {
   return paginate(rows, count[0].total, q);
 }
 
+const memberFilter = z.object({ memberId: idParam.shape.id.optional() });
+
 shiftsRouter.get('/', async (req, res) => {
-  res.json(await listShifts(req.query));
+  const { memberId } = memberFilter.parse({ memberId: req.query.memberId });
+  res.json(await listShifts(req.query, memberId));
 });
 
 shiftsRouter.get('/mine', async (req, res) => {

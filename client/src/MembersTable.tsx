@@ -4,9 +4,10 @@ import { api, fmtDate, ROSTER_KEYS, useMe, type Member } from './api';
 import MemberForm from './MemberForm';
 import Pagination from './Pagination';
 
-export default function MembersTable() {
+// onSelect: show that member's shifts in the shifts table
+export default function MembersTable({ onSelect }: { onSelect: (m: Member) => void }) {
   const [page, setPage] = useState(1);
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Member | 'new' | null>(null);
   const queryClient = useQueryClient();
   const me = useMe().data;
   const isAdmin = me?.role === 'admin';
@@ -32,7 +33,7 @@ export default function MembersTable() {
     <section className="panel">
       <div className="panel-header">
         <h2>Team members</h2>
-        {isAdmin && <button onClick={() => setAdding(true)}>Add member</button>}
+        {isAdmin && <button onClick={() => setEditing('new')}>Add member</button>}
       </div>
       {isPending && <p>Loading…</p>}
       {isError && <p className="error">Failed to load members.</p>}
@@ -49,13 +50,17 @@ export default function MembersTable() {
             <tbody>
               {data.items.map((m) => (
                 <tr key={m.id}>
-                  <td>{m.name}{m.role === 'admin' && <span className="muted"> (admin)</span>}</td>
+                  <td>
+                    <button className="link" title="Show their shifts" onClick={() => onSelect(m)}>{m.name}</button>
+                    {m.role === 'admin' && <span className="muted"> (admin)</span>}
+                  </td>
                   <td>{m.title}</td>
                   <td>{m.email}</td>
                   <td>{m.phone ?? '—'}</td>
                   <td>{m.nextOnCall ? fmtDate(m.nextOnCall) : '—'}</td>
                   {isAdmin && (
                     <td className="actions">
+                      <button aria-label={`Edit ${m.name}`} onClick={() => setEditing(m)}>Edit</button>
                       {m.id !== me?.id && (
                         <button className="danger" aria-label={`Remove ${m.name}`} disabled={remove.isPending} onClick={() => onRemove(m)}>Remove</button>
                       )}
@@ -68,7 +73,9 @@ export default function MembersTable() {
           <Pagination page={page} pageSize={data.pageSize} total={data.total} onChange={setPage} />
         </>
       )}
-      {adding && <MemberForm onClose={() => setAdding(false)} />}
+      {editing && (
+        <MemberForm key={editing === 'new' ? 'new' : editing.id} member={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+      )}
     </section>
   );
 }

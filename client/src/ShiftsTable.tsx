@@ -1,16 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, fmtDate, ROSTER_KEYS, useMe, type Shift } from './api';
+import { api, fmtDate, ROSTER_KEYS, useMe, type Member, type Shift } from './api';
 import Pagination from './Pagination';
 
 // mine: only the logged-in user's shifts (read-only section shown to non-admins)
-export default function ShiftsTable({ onEdit, mine = false }: { onEdit?: (s: Shift) => void; mine?: boolean }) {
+// filter: only that member's shifts (picked in the members table); onClearFilter shows everyone again
+export default function ShiftsTable({ onEdit, mine = false, filter, onClearFilter }: {
+  onEdit?: (s: Shift) => void;
+  mine?: boolean;
+  filter?: Member | null;
+  onClearFilter?: () => void;
+}) {
   const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
   const isAdmin = useMe().data?.role === 'admin' && !mine;
   const { data, isPending, isError } = useQuery({
-    queryKey: ['shifts', mine ? 'mine' : 'all', page],
-    queryFn: () => (mine ? api.myShifts(page) : api.shifts(page)),
+    queryKey: ['shifts', mine ? 'mine' : 'all', filter?.id ?? null, page],
+    queryFn: () => (mine ? api.myShifts(page) : api.shifts(page, filter?.id)),
     placeholderData: keepPreviousData,
   });
 
@@ -28,7 +34,10 @@ export default function ShiftsTable({ onEdit, mine = false }: { onEdit?: (s: Shi
 
   return (
     <section className="panel">
-      <h2>{mine ? 'My shifts' : 'All shifts'}</h2>
+      <div className="panel-header">
+        <h2 id={mine ? undefined : 'all-shifts'}>{mine ? 'My shifts' : filter ? `Shifts of ${filter.name}` : 'All shifts'}</h2>
+        {filter && <button className="secondary" onClick={onClearFilter}>Show everyone</button>}
+      </div>
       {isPending && <p>Loading…</p>}
       {isError && <p className="error">Failed to load shifts.</p>}
       {mine && data?.total === 0 && <p className="muted">You have no shifts.</p>}

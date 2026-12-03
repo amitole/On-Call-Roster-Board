@@ -54,6 +54,31 @@ membersRouter.post('/', requireAdmin, async (req, res) => {
   }
 });
 
+// Contact details and role. The password isn't editable here (out of scope: no password-change flow).
+const memberPatch = memberBody.omit({ password: true });
+
+membersRouter.put('/:id', requireAdmin, async (req, res) => {
+  const { id } = idParam.parse(req.params);
+  const b = memberPatch.parse(req.body);
+  // Changing your own role could leave the team with no admin; another admin has to do it
+  if (id === req.user!.id && b.role !== req.user!.role)
+    throw new HttpError(400, 'CANNOT_CHANGE_OWN_ROLE', 'You cannot change your own role');
+  try {
+    const { rows } = await pool.query(
+      `UPDATE members m SET name = $2, email = $3, phone = $4, title = $5, role = $6 WHERE id = $1
+       RETURNING id, name, email, phone, title, role,
+         (SELECT min(greatest(s.start_date, ${todaySql('$7')})) FROM shifts s
+          WHERE s.member_id = m.id AND s.end_date >= ${todaySql('$7')}) AS "nextOnCall"`,
+      [id, b.name, b.email, b.phone ?? null, b.title, b.role, env.APP_TIMEZONE],
+    );
+    if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Member not found');
+    res.json(rows[0]);
+  } catch (err) {
+    if ((err as { code?: string }).code === '23505') throw new HttpError(409, 'EMAIL_TAKEN', 'A member with this email already exists');
+    throw err;
+  }
+});
+
 // Their shifts go too (ON DELETE CASCADE); GET /api/shifts/gaps then shows the admin any day left uncovered.
 // The caller is a DB-verified admin who can't remove themselves, so at least one admin always remains.
 // ponytail: two admins removing each other at the same moment could both succeed; lock if that ever matters.

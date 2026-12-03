@@ -4,7 +4,7 @@ import { createApp } from '../src/app';
 import { pool } from '../src/db';
 import { addDays, login, resetDb, today } from './helpers';
 
-const app = createApp();
+const app = createApp({ loginLimit: 1000 });
 let t: string;
 let adminCookie: string;
 let memberCookie: string;
