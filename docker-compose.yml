@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432" # only for local dev and tests; not reachable from the network
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

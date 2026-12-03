@@ -11,7 +11,7 @@ Stack: React + TypeScript (Vite, TanStack Query) · Node.js + Express 5 + TypeSc
 Requirements: Docker with Docker Compose. Nothing else (no Node, no local Postgres).
 
 ```bash
-git clone <repo-url> oncall-roster
+git clone https://github.com/amitole/On-Call-Roster-Board.git oncall-roster
 cd oncall-roster
 cp .env.example .env
 docker compose up --build
@@ -26,7 +26,7 @@ Demo accounts (password for both: `Passw0rd!`):
 | `admin@oncall.dev` | admin | view everything, add / edit / delete shifts |
 | `member@oncall.dev` | member | view only |
 
-Ports used on the host: `8080` (app) and `5433` (Postgres, mapped there so it does not clash with a local Postgres on 5432).
+Ports used on the host: `8080` (app) and `5433` (Postgres, bound to `127.0.0.1` only and used for local dev and tests; mapped to 5433 so it does not clash with a local Postgres on 5432).
 
 To start over with a fresh database: `docker compose down -v`, then `docker compose up --build` again.
 
@@ -64,6 +64,7 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 
 - **A conflict means the same member with overlapping dates.** Two different people on the same days is allowed (primary + backup; the assignment says "the person (or people)").
 - **Past shifts can be created and edited**, to correct history.
+- **Shift dates must be between 2000 and 2099, and a shift is at most 31 days.** This catches typos like `2062` for `2026`, which would otherwise block that member far in the future and show up as their next on-call date.
 - **Members are view-only**; only admins write shifts. The UI hides the buttons, and the API enforces it with 403.
 - **Admins manage the team.** There is no self sign-up: an admin adds a member with an initial password and hands it over. An admin can't remove themselves, so there is always at least one admin. Removing a member deletes their shifts (the alternative, blocking the removal, was rejected in favour of the uncovered-days warning).
 - **"Uncovered" means a day from today up to the last scheduled shift** (capped at a year ahead) with no shift. Days after the last shift aren't reported, otherwise the warning would never go away.
@@ -75,6 +76,7 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 - **Logout doesn't revoke the token.** Every request re-reads the member's role from the DB (one primary-key lookup), so a removed member loses access and a demoted admin loses write access immediately. But logout only clears the cookie: a copied token still works until it expires (8h). Fix: short-lived access token + refresh token, or a token denylist.
 - **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis).
 - **`schema.sql` instead of migrations.** Fine for a fixed schema; a growing project needs a migrations tool (e.g. node-pg-migrate) with versioned, reversible changes.
+- **Indexes.** "Who covers day X" (today card, uncovered days) uses a GiST index on `daterange(start_date, end_date)`, and the overlap constraint has its own index on `(member_id, daterange)`. The full shifts list sorts on dates without a dedicated index; at large volume add a btree on `(end_date, start_date)`.
 - **OFFSET pagination** gets slower on deep pages of large tables. At scale: keyset (cursor) pagination on the sort columns.
 - **Migrate and seed run on server startup.** At scale they should be a separate deploy step (a one-off job), not something every instance does on boot.
 - No UI tests; tests cover the server, where the risk is.
@@ -109,7 +111,7 @@ docker compose up -d --wait db
 cd server && npm ci && npm test
 ```
 
-They cover login (success, failure, rate limit), 401 / 403, date validation, overlap → 409 (including two concurrent requests), "today", pagination, the seed, and `/health`.
+They cover login (success, failure, rate limit), 401 / 403 (including a removed member and a demoted admin losing access immediately), date validation and bounds, overlap → 409 (including two concurrent requests), "today", pagination, adding and removing members, uncovered days, "my shifts", the seed, and `/health`.
 
 Lint, typecheck and build (also what CI runs, in both `server/` and `client/`): `npm run lint`, `npm run typecheck`, `npm run build`.
 
@@ -149,7 +151,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 │   │   ├── app.ts            middleware, routes, /health
 │   │   ├── env.ts            environment validation (zod)
 │   │   ├── db.ts             pg pool, migrate(), "today" SQL
-│   │   ├── db/schema.sql     tables + EXCLUDE constraint
+│   │   ├── db/schema.sql     tables, EXCLUDE constraint, date-range index
 │   │   ├── auth.ts           login/logout/me, requireAuth, requireAdmin, rate limit
 │   │   ├── shifts.ts         shifts routes
 │   │   ├── members.ts        members routes
@@ -162,13 +164,15 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
     ├── nginx.conf            serves the build, proxies /api and /health
     └── src/
         ├── api.ts            typed fetch client + types
-        ├── App.tsx           routes and auth guard
+        ├── App.tsx           routes and auth guard (redirects to /login only on 401)
         ├── LoginPage.tsx
         ├── BoardPage.tsx
+        ├── GapsWarning.tsx     admin warning: days with nobody on call
         ├── TodayCard.tsx
-        ├── ShiftsTable.tsx
+        ├── ShiftsTable.tsx     all shifts, or "my shifts" for members
         ├── ShiftForm.tsx
-        ├── MembersTable.tsx
+        ├── MembersTable.tsx    members, add / remove for admins
+        ├── MemberForm.tsx
         └── Pagination.tsx
 ```
 

@@ -29,10 +29,9 @@ const isDbDown = (err: { code?: unknown; message?: unknown } | null) =>
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) return send(res, err.status, err.code, err.message, err.details);
   if (err instanceof ZodError) return send(res, 400, 'VALIDATION_ERROR', 'Invalid request', err.flatten());
-  // 40P01: two concurrent inserts that overlap each other can deadlock inside the exclusion check,
-  // so a deadlock here means a conflicting shift exists.
-  if (err?.code === '23P01' || err?.code === '40P01')
-    return send(res, 409, 'SHIFT_CONFLICT', 'This member already has a shift overlapping these dates');
+  if (err?.code === '23P01') return send(res, 409, 'SHIFT_CONFLICT', 'This member already has a shift overlapping these dates');
+  // Any other deadlock (shift writes map their own to SHIFT_CONFLICT): safe to retry
+  if (err?.code === '40P01') return send(res, 409, 'CONCURRENT_UPDATE', 'Another change happened at the same time, please try again');
   if (err?.code === '23503') return send(res, 400, 'MEMBER_NOT_FOUND', 'Member not found');
   // Postgres data exceptions (class 22), e.g. integer out of range or invalid date
   if (typeof err?.code === 'string' && err.code.startsWith('22')) return send(res, 400, 'VALIDATION_ERROR', 'Invalid request');

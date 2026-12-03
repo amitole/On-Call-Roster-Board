@@ -165,6 +165,16 @@ describe('shifts', () => {
     }
   });
 
+  it('dates outside 2000–2099 or shifts longer than 31 days → 400 with a field error', async () => {
+    const far = await post(shift(ids.member, '2150-01-01', '2150-01-02'));
+    expect(far.status).toBe(400);
+    expect(far.body.error.details.fieldErrors.startDate).toBeDefined();
+    const long = await post(shift(ids.member, '2030-01-01', '2030-02-01'));
+    expect(long.status).toBe(400);
+    expect(long.body.error.details.fieldErrors.endDate).toEqual(['A shift can be at most 31 days long']);
+    expect((await post(shift(ids.member, '2030-01-01', '2030-01-31'))).status).toBe(201);
+  });
+
   it('PUT/DELETE /api/shifts/abc → 400 VALIDATION_ERROR', async () => {
     for (const res of [await put('abc', shift(ids.member, t, t)), await del('abc')]) {
       expect(res.status).toBe(400);

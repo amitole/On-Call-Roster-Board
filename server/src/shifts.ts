@@ -6,6 +6,12 @@ import { env } from './env';
 import { HttpError } from './errors';
 import { idParam, isoDate, pageQuery, paginate } from './validation';
 
+const MAX_SHIFT_DAYS = 31;
+const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+// Only compare when both dates are valid, so a malformed date doesn't also report these
+const bothValid = (b: { startDate: string; endDate: string }) =>
+  isoDate.safeParse(b.startDate).success && isoDate.safeParse(b.endDate).success;
+
 const shiftBody = z
   .object({
     memberId: z.number().int().positive().max(2147483647),
@@ -13,11 +19,17 @@ const shiftBody = z
     endDate: isoDate,
     note: z.string().trim().max(500).transform((s) => s || null).nullish(),
   })
-  // Only compare when both dates are valid, so a malformed date doesn't also report this
-  .refine((b) => !(isoDate.safeParse(b.startDate).success && isoDate.safeParse(b.endDate).success) || b.endDate >= b.startDate, {
+  .refine((b) => !bothValid(b) || daysBetween(b.startDate, b.endDate) < MAX_SHIFT_DAYS, {
+    path: ['endDate'],
+    message: `A shift can be at most ${MAX_SHIFT_DAYS} days long`,
+  })
+  .refine((b) => !bothValid(b) || b.endDate >= b.startDate, {
     path: ['endDate'],
     message: 'endDate must be on or after startDate',
   });
+
+// Shift s covers `day`. Written as daterange @> so the shifts_range_idx GiST index is used.
+export const covers = (day: string) => `daterange(s.start_date, s.end_date, '[]') @> ${day}`;
 
 // $1 = APP_TIMEZONE. `from` is the table (or CTE) holding the shifts rows, aliased `s`.
 const select = (from: string) => `
@@ -36,7 +48,7 @@ export const shiftsRouter = Router();
 
 shiftsRouter.get('/today', async (_req, res) => {
   const { rows } = await pool.query(
-    `${SELECT} WHERE ${todaySql('$1')} BETWEEN s.start_date AND s.end_date ORDER BY m.name, s.id`,
+    `${SELECT} WHERE ${covers(todaySql('$1'))} ORDER BY m.name, s.id`,
     [env.APP_TIMEZONE],
   );
   res.json(rows);
@@ -51,7 +63,7 @@ shiftsRouter.get('/gaps', async (_req, res) => {
      days AS (
        SELECT d::date AS d FROM t,
          generate_series(t.today, least(greatest(t.today, (SELECT max(end_date) FROM shifts)), t.today + 365), interval '1 day') d
-       WHERE NOT EXISTS (SELECT 1 FROM shifts s WHERE d::date BETWEEN s.start_date AND s.end_date)
+       WHERE NOT EXISTS (SELECT 1 FROM shifts s WHERE ${covers('d::date')})
      )
      SELECT min(d) AS "startDate", max(d) AS "endDate"
      FROM (SELECT d, d - (row_number() OVER (ORDER BY d))::int AS grp FROM days) x
@@ -88,6 +100,13 @@ shiftsRouter.get('/mine', async (req, res) => {
   res.json(await listShifts(req.query, req.user!.id));
 });
 
+// Two concurrent overlapping writes can deadlock inside the exclusion check instead of raising 23P01:
+// for a shift write, a deadlock means a conflicting shift exists.
+const deadlockIsConflict = (err: { code?: string }): never => {
+  if (err?.code === '40P01') throw new HttpError(409, 'SHIFT_CONFLICT', 'This member already has a shift overlapping these dates');
+  throw err;
+};
+
 // Overlap is NOT checked here: the EXCLUDE constraint rejects it atomically and errorHandler maps it to 409.
 shiftsRouter.post('/', requireAdmin, async (req, res) => {
   const b = shiftBody.parse(req.body);
@@ -96,7 +115,7 @@ shiftsRouter.post('/', requireAdmin, async (req, res) => {
       'INSERT INTO shifts (member_id, start_date, end_date, note) VALUES ($2, $3, $4, $5) RETURNING *',
     ),
     [env.APP_TIMEZONE, b.memberId, b.startDate, b.endDate, b.note ?? null],
-  );
+  ).catch(deadlockIsConflict);
   res.status(201).json(rows[0]);
 });
 
@@ -108,7 +127,7 @@ shiftsRouter.put('/:id', requireAdmin, async (req, res) => {
       `UPDATE shifts SET member_id = $2, start_date = $3, end_date = $4, note = $5 WHERE id = $6 RETURNING *`,
     ),
     [env.APP_TIMEZONE, b.memberId, b.startDate, b.endDate, b.note ?? null, id],
-  );
+  ).catch(deadlockIsConflict);
   if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Shift not found');
   res.json(rows[0]);
 });

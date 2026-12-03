@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { api } from './api';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { api, useMe } from './api';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const me = useMe();
   const login = useMutation({
     mutationFn: () => api.login(email, password),
     onSuccess: (user) => {
@@ -15,6 +16,8 @@ export default function LoginPage() {
       navigate('/', { replace: true });
     },
   });
+
+  if (me.data) return <Navigate to="/" replace />;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

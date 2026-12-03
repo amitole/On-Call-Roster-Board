@@ -3,7 +3,9 @@ import { z } from 'zod';
 export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((s) => new Date(s + 'T00:00:00Z').toJSON()?.slice(0, 10) === s, 'not a real calendar date');
+  .refine((s) => new Date(s + 'T00:00:00Z').toJSON()?.slice(0, 10) === s, 'not a real calendar date')
+  // Typos like 2062 for 2026 would block a member far in the future and skew nextOnCall
+  .refine((s) => s >= '2000-01-01' && s <= '2099-12-31', 'must be between 2000 and 2099');
 
 // Digits only: z.coerce.number() would also accept '0x10', '1e3' and ' 5'
 const digits = z.string().regex(/^\d+$/).transform(Number);
