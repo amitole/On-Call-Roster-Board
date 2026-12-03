@@ -78,7 +78,8 @@ export default function MemberForm({ member, onClose }: { member?: Member; onClo
           <input type="password" required minLength={8} maxLength={72} autoComplete="new-password" value={form.password} onChange={set('password')} />
           {fieldError('password')}
         </label>}
-        {save.isError && <p className="error">{save.error.message}</p>}
+        {/* The general message only when no field shows its own error */}
+        {save.isError && Object.keys(fieldErrors).length === 0 && <p className="error">{save.error.message}</p>}
         <div className="form-actions">
           <button type="button" className="secondary" onClick={onClose}>Cancel</button>
           <button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : member ? 'Save' : 'Add member'}</button>

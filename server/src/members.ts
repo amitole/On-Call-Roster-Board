@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
+import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { requireAdmin } from './auth';
 import { pool, todaySql } from './db';
@@ -54,6 +55,28 @@ membersRouter.post('/', requireAdmin, async (req, res) => {
   }
 });
 
+// Role changes and removals run one at a time under an advisory lock and refuse to leave the team without an
+// admin. Without the lock, two admins demoting or removing each other at the same moment could both succeed.
+async function withAdminGuard<T>(targetId: number, staysAdmin: boolean, write: (c: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(4243)');
+    if (!staysAdmin) {
+      const { rows } = await client.query("SELECT count(*)::int AS n FROM members WHERE role = 'admin' AND id <> $1", [targetId]);
+      if (rows[0].n === 0) throw new HttpError(409, 'LAST_ADMIN', 'The team must keep at least one admin');
+    }
+    const result = await write(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 // Contact details and role. The password isn't editable here (out of scope: no password-change flow).
 const memberPatch = memberBody.omit({ password: true });
 
@@ -64,13 +87,13 @@ membersRouter.put('/:id', requireAdmin, async (req, res) => {
   if (id === req.user!.id && b.role !== req.user!.role)
     throw new HttpError(400, 'CANNOT_CHANGE_OWN_ROLE', 'You cannot change your own role');
   try {
-    const { rows } = await pool.query(
+    const { rows } = await withAdminGuard(id, b.role === 'admin', (c) => c.query(
       `UPDATE members m SET name = $2, email = $3, phone = $4, title = $5, role = $6 WHERE id = $1
        RETURNING id, name, email, phone, title, role,
          (SELECT min(greatest(s.start_date, ${todaySql('$7')})) FROM shifts s
           WHERE s.member_id = m.id AND s.end_date >= ${todaySql('$7')}) AS "nextOnCall"`,
       [id, b.name, b.email, b.phone ?? null, b.title, b.role, env.APP_TIMEZONE],
-    );
+    ));
     if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Member not found');
     res.json(rows[0]);
   } catch (err) {
@@ -80,12 +103,10 @@ membersRouter.put('/:id', requireAdmin, async (req, res) => {
 });
 
 // Their shifts go too (ON DELETE CASCADE); GET /api/shifts/gaps then shows the admin any day left uncovered.
-// The caller is a DB-verified admin who can't remove themselves, so at least one admin always remains.
-// ponytail: two admins removing each other at the same moment could both succeed; lock if that ever matters.
 membersRouter.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = idParam.parse(req.params);
   if (id === req.user!.id) throw new HttpError(400, 'CANNOT_REMOVE_SELF', 'You cannot remove yourself');
-  const { rowCount } = await pool.query('DELETE FROM members WHERE id = $1', [id]);
+  const { rowCount } = await withAdminGuard(id, false, (c) => c.query('DELETE FROM members WHERE id = $1', [id]));
   if (!rowCount) throw new HttpError(404, 'NOT_FOUND', 'Member not found');
   res.status(204).end();
 });

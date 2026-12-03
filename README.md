@@ -26,7 +26,7 @@ Demo accounts (password for both: `Passw0rd!`):
 | `admin@oncall.dev` | admin | view everything, add / edit / delete shifts |
 | `member@oncall.dev` | member | view only |
 
-Ports used on the host: `8080` (app) and `5433` (Postgres, bound to `127.0.0.1` only and used for local dev and tests; mapped to 5433 so it does not clash with a local Postgres on 5432).
+Ports used on the host: `8080` (app) and `5433` (Postgres, bound to `127.0.0.1` only and used for local dev and tests; mapped to 5433 so it does not clash with a local Postgres on 5432). If either is taken, set `APP_PORT` / `DB_PORT` in `.env` (e.g. `APP_PORT=8081`); if you change `DB_PORT`, change the port in `DATABASE_URL` / `TEST_DATABASE_URL` too.
 
 To start over with a fresh database: `docker compose down -v`, then `docker compose up --build` again.
 
@@ -66,7 +66,7 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 - **Past shifts can be created and edited**, to correct history.
 - **Shift dates must be between 2000 and 2099, and a shift is at most 31 days.** This catches typos like `2062` for `2026`, which would otherwise block that member far in the future and show up as their next on-call date.
 - **Members are view-only**; only admins write shifts. The UI hides the buttons, and the API enforces it with 403.
-- **Admins manage the team.** There is no self sign-up: an admin adds a member with an initial password and hands it over. An admin can't remove themselves, so there is always at least one admin. Removing a member deletes their shifts (the alternative, blocking the removal, was rejected in favour of the uncovered-days warning).
+- **Admins manage the team.** There is no self sign-up: an admin adds a member with an initial password and hands it over. An admin can't remove themselves or change their own role, and role changes and removals run one at a time under a database lock that refuses to leave the team without an admin (two admins demoting each other at the same moment can't both succeed), so there is always at least one admin. Removing a member deletes their shifts (the alternative, blocking the removal, was rejected in favour of the uncovered-days warning).
 - **"Uncovered" means a day from today up to the last scheduled shift** (capped at a year ahead) with no shift. Days after the last shift aren't reported, otherwise the warning would never go away.
 - **One time zone for the whole team** (`APP_TIMEZONE`), not per user.
 - **Demo data is only inserted when `SEED_ON_START=true`**, which only `docker-compose.yml` sets. Members and shifts are inserted only if the `members` table is empty, so restarts don't duplicate data.
@@ -135,8 +135,8 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 | GET | `/api/members?page=&pageSize=` | logged in | members (no password hash) with `nextOnCall` |
 | GET | `/api/members/options` | logged in | `[{id, name}]` for the shift form's select |
 | POST | `/api/members` | admin | `{name, email, phone?, title, role, password}` → 201; 409 `EMAIL_TAKEN` |
-| PUT | `/api/members/:id` | admin | same body without `password` → 200; 409 `EMAIL_TAKEN`; 400 `CANNOT_CHANGE_OWN_ROLE`; 404 |
-| DELETE | `/api/members/:id` | admin | 204, also deletes their shifts; 400 `CANNOT_REMOVE_SELF`; 404 |
+| PUT | `/api/members/:id` | admin | same body without `password` → 200; 409 `EMAIL_TAKEN`; 400 `CANNOT_CHANGE_OWN_ROLE`; 409 `LAST_ADMIN`; 404 |
+| DELETE | `/api/members/:id` | admin | 204, also deletes their shifts; 400 `CANNOT_REMOVE_SELF`; 409 `LAST_ADMIN`; 404 |
 | GET | `/api/shifts/gaps` | logged in | `[{startDate, endDate}]` ranges from today to the last shift with nobody on call |
 
 ## Project layout

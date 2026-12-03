@@ -75,7 +75,8 @@ export default function ShiftForm({ shift, onClose }: { shift: Shift | null; onC
         </label>
         {options.isError && <p className="error">Failed to load members.</p>}
         {clientError && <p className="error">{clientError}</p>}
-        {save.isError && <p className="error">{save.error.message}</p>}
+        {/* The general message only when no field shows its own error */}
+        {save.isError && Object.keys(fieldErrors).length === 0 && <p className="error">{save.error.message}</p>}
         <div className="form-actions">
           <button type="button" className="secondary" onClick={onClose}>Cancel</button>
           <button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</button>

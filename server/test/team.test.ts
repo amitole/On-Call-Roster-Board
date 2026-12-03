@@ -156,3 +156,34 @@ describe('edit member and filter shifts', () => {
     expect((await request(app).get('/api/shifts?memberId=abc').set('Cookie', cookie)).status).toBe(400);
   });
 });
+
+describe('the team always keeps an admin', () => {
+  it('two admins demoting each other at the same moment: exactly one succeeds, one admin remains', async () => {
+    const { admin, member } = await resetDb();
+    await pool.query("UPDATE members SET role = 'admin' WHERE id = $1", [member.id]);
+    const [a, b] = [await login(app, 'admin@test.dev'), await login(app, 'member@test.dev')];
+    const demote = (id: number, cookie: string) =>
+      request(app).put(`/api/members/${id}`).set('Cookie', cookie)
+        .send({ name: 'X', email: id === admin.id ? 'admin@test.dev' : 'member@test.dev', title: 'Engineer', role: 'member' });
+    for (let i = 0; i < 5; i++) {
+      await pool.query("UPDATE members SET role = 'admin' WHERE id IN ($1, $2)", [admin.id, member.id]);
+      const statuses = (await Promise.all([demote(member.id, a), demote(admin.id, b)])).map((r) => r.status).sort();
+      // The loser is refused either by the guard (409 LAST_ADMIN) or, if it arrives after the winner committed, by
+      // requireAuth reading its new role (403). Never both 200.
+      expect(statuses[0]).toBe(200);
+      expect([403, 409]).toContain(statuses[1]);
+      expect((await pool.query("SELECT count(*)::int AS n FROM members WHERE role = 'admin'")).rows[0].n).toBe(1);
+    }
+  });
+
+  it('two admins removing each other at the same moment: one admin remains', async () => {
+    const { admin, member } = await resetDb();
+    await pool.query("UPDATE members SET role = 'admin' WHERE id = $1", [member.id]);
+    const [a, b] = [await login(app, 'admin@test.dev'), await login(app, 'member@test.dev')];
+    const statuses = (await Promise.all([remove(member.id, a), remove(admin.id, b)])).map((r) => r.status).sort();
+    // The second request either finds the other admin gone (its caller was removed → 401) or is refused (409)
+    expect(statuses[0]).toBe(204);
+    expect([401, 409]).toContain(statuses[1]);
+    expect((await pool.query("SELECT count(*)::int AS n FROM members WHERE role = 'admin'")).rows[0].n).toBe(1);
+  });
+});

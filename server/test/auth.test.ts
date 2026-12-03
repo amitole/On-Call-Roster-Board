@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { pool } from '../src/db';
+import { env } from '../src/env';
 import { createApp } from '../src/app';
 import { login, resetDb } from './helpers';
 
@@ -95,6 +96,14 @@ describe('auth', () => {
       down.mockRestore();
     }
     expect((await request(limited).post('/api/auth/login').send(creds)).status).toBe(200);
+  });
+
+  it('a correctly signed token whose sub is not a plain int4 id → 401, not a DB error', async () => {
+    for (const sub of ['99999999999999', '1e0', '-1', '1.5', '']) {
+      const token = jwt.sign({ sub }, env.JWT_SECRET);
+      const res = await request(app).get('/api/auth/me').set('Cookie', `token=${token}`);
+      expect(res.status, `sub=${sub}`).toBe(401);
+    }
   });
 
   it('login normalises email case', async () => {

@@ -49,8 +49,10 @@ const createLoginLimiter = (limit?: number) =>
 export const requireAuth: RequestHandler = async (req, _res, next) => {
   let id: number;
   try {
-    id = Number((jwt.verify(req.cookies?.token ?? '', env.JWT_SECRET, { algorithms: ['HS256'] }) as jwt.JwtPayload).sub);
-    if (!Number.isInteger(id)) throw new Error('bad payload');
+    const sub = (jwt.verify(req.cookies?.token ?? '', env.JWT_SECRET, { algorithms: ['HS256'] }) as jwt.JwtPayload).sub;
+    // Same rule as route ids: plain digits within int4, so '1e0' or an out-of-range id is a bad token (401), not a DB error
+    if (!sub || !/^\d+$/.test(sub) || Number(sub) > 2147483647) throw new Error('bad payload');
+    id = Number(sub);
   } catch {
     return next(new HttpError(401, 'UNAUTHENTICATED', 'Authentication required'));
   }
