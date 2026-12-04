@@ -72,8 +72,8 @@ export default function ShiftsTable({ onAdd, onEdit, mine = false, filterId, onC
                   <td>{s.note ?? '—'}</td>
                   {isAdmin && (
                     <td className="actions">
-                      <button className="icon" aria-label={`Edit shift of ${s.memberName}`} title="Edit" onClick={() => onEdit?.(s)}><EditIcon /></button>
-                      <button className="icon danger" aria-label={`Delete shift of ${s.memberName}`} title="Delete" disabled={remove.isPending} onClick={() => onDelete(s)}><TrashIcon /></button>
+                      <button className="icon" aria-label={`Edit shift of ${s.memberName}`} data-tip="Edit shift" onClick={() => onEdit?.(s)}><EditIcon /></button>
+                      <button className="icon danger" aria-label={`Delete shift of ${s.memberName}`} data-tip="Delete shift" disabled={remove.isPending} onClick={() => onDelete(s)}><TrashIcon /></button>
                     </td>
                   )}
                 </tr>

@@ -61,9 +61,9 @@ export default function MembersTable({ onSelect }: { onSelect: (m: Member) => vo
                   <td>{m.nextOnCall ? fmtDate(m.nextOnCall) : '—'}</td>
                   {isAdmin && (
                     <td className="actions">
-                      <button className="icon" aria-label={`Edit ${m.name}`} title="Edit" onClick={() => setEditing(m)}><EditIcon /></button>
+                      <button className="icon" aria-label={`Edit ${m.name}`} data-tip="Edit member" onClick={() => setEditing(m)}><EditIcon /></button>
                       {m.id !== me?.id && (
-                        <button className="icon danger" aria-label={`Remove ${m.name}`} title="Remove" disabled={remove.isPending} onClick={() => onRemove(m)}><TrashIcon /></button>
+                        <button className="icon danger" aria-label={`Remove ${m.name}`} data-tip="Remove member" disabled={remove.isPending} onClick={() => onRemove(m)}><TrashIcon /></button>
                       )}
                     </td>
                   )}
