@@ -103,8 +103,9 @@ shiftsRouter.get('/mine', async (req, res) => {
   res.json(await listShifts(req.query, req.user!.id));
 });
 
-// Two concurrent overlapping writes can deadlock inside the exclusion check instead of raising 23P01:
-// for a shift write, a deadlock means a conflicting shift exists.
+// Two concurrent overlapping writes can deadlock inside the exclusion check instead of raising 23P01.
+// A heuristic, not a proof: these statements are a single INSERT/UPDATE on shifts, so in practice the deadlock
+// is that race and the other write won. Re-submitting is safe: it either succeeds or gets a real 23P01.
 const deadlockIsConflict = (err: { code?: string }): never => {
   if (err?.code === '40P01') throw new HttpError(409, 'SHIFT_CONFLICT', 'This member already has a shift overlapping these dates');
   throw err;

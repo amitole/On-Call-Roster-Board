@@ -18,15 +18,17 @@ const memberBody = z.object({
   password: z.string().min(8).refine((s) => Buffer.byteLength(s) <= 72, 'Password must be at most 72 bytes'),
 });
 
+// A member's next on-call day: today if they're on call now, else the start of their next shift
+const nextOnCall = (tz: string) => `(SELECT min(greatest(s.start_date, ${todaySql(tz)})) FROM shifts s
+  WHERE s.member_id = m.id AND s.end_date >= ${todaySql(tz)}) AS "nextOnCall"`;
+
 export const membersRouter = Router();
 
 membersRouter.get('/', async (req, res) => {
   const q = pageQuery.parse(req.query);
   const [{ rows }, { rows: count }] = await Promise.all([
     pool.query(
-      `SELECT m.id, m.name, m.email, m.phone, m.title, m.role,
-              (SELECT min(greatest(s.start_date, ${todaySql('$1')})) FROM shifts s
-               WHERE s.member_id = m.id AND s.end_date >= ${todaySql('$1')}) AS "nextOnCall"
+      `SELECT m.id, m.name, m.email, m.phone, m.title, m.role, ${nextOnCall('$1')}
        FROM members m ORDER BY m.name, m.id LIMIT $2 OFFSET $3`,
       [env.APP_TIMEZONE, q.pageSize, (q.page - 1) * q.pageSize],
     ),
@@ -90,9 +92,7 @@ membersRouter.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { rows } = await withAdminGuard(id, b.role === 'admin', (c) => c.query(
       `UPDATE members m SET name = $2, email = $3, phone = $4, title = $5, role = $6 WHERE id = $1
-       RETURNING id, name, email, phone, title, role,
-         (SELECT min(greatest(s.start_date, ${todaySql('$7')})) FROM shifts s
-          WHERE s.member_id = m.id AND s.end_date >= ${todaySql('$7')}) AS "nextOnCall"`,
+       RETURNING id, name, email, phone, title, role, ${nextOnCall('$7')}`,
       [id, b.name, b.email, b.phone ?? null, b.title, b.role, env.APP_TIMEZONE],
     ));
     if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Member not found');

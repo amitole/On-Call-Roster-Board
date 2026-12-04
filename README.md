@@ -34,7 +34,7 @@ To start over with a fresh database: `docker compose down -v`, then `docker comp
 
 - **On call today**: a card with whoever covers today (two people on the day the demo data was seeded, as consecutive demo shifts overlap by a day). The seed only fills an empty database and never changes an existing roster, so on a volume seeded days ago today may show as uncovered; `docker compose down -v` starts fresh.
 - **Shifts**: a paginated table (25 seeded shifts, past and future). Rows that include today are highlighted. Current and upcoming shifts come first, then past ones.
-- **Team members**: a paginated table with title, email, phone and each member's next on-call date. Click a member's name to see all of their shifts in the shifts table (*Show everyone* clears it). Admins see *Add member* (with role and an initial password the admin passes on), *Edit* (contact details and role; an admin can't change their own role) and *Remove* on every row except their own.
+- **Team members**: a paginated table with title, email, phone and each member's next on-call date. Click a member's name to see all of their shifts in the shifts table (*Show all shifts* clears it). Admins see *Add member* (with role and an initial password the admin passes on), *Edit* (pencil icon: contact details and role; an admin can't change their own role) and *Remove* (trash icon) on every row except their own.
 - **Uncovered days warning (admins)**: removing a member also deletes their shifts. If that leaves a day between today and the last scheduled shift with nobody on call, a warning above the board lists those days; it disappears once they're covered. Try removing someone with an upcoming shift.
 - **Overlap is rejected**: as admin, click *Add shift*, pick one of the people in the "On call today" card and today's date. The form shows the server's 409 error: *This member already has a shift overlapping these dates*. A different member on the same dates is accepted.
 - As `member@oncall.dev` the board is read-only: no *Add shift*, *Edit* or *Delete* buttons (and the API returns 403 if called directly). Members also get a **My shifts** section with only their own shifts, above *All shifts*.
@@ -49,7 +49,7 @@ The assignment leaves several decisions open. These are the ones I made and why.
 | Overlap is blocked by a Postgres `EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)` constraint | The database rejects the overlap atomically, so it holds under concurrent requests (a check-then-insert in code has a race). The API maps error `23P01` to 409. There is a test with two parallel requests. |
 | PostgreSQL with `pg` and plain parameterized SQL, no ORM | The data is relational and small (2 tables). Prisma can't express `EXCLUDE`, so an ORM would mean ORM plus hand-written SQL anyway. Plain SQL keeps every query visible. |
 | One `members` table for both team members and login, with `role` (`admin` / `member`) separate from `title` (job title) | There is no separate user concept in the assignment. `title` is what the board shows, `role` is authorization; mixing them would be confusing. |
-| JWT (HS256, 8h) in an `httpOnly`, `sameSite=lax` cookie | JS in the page can't read the token. The server stays stateless, so it can run as several instances. `secure` is controlled by `COOKIE_SECURE` (`false` in `.env.example` so login works over `http://localhost`). |
+| JWT (HS256, 8h) in an `httpOnly`, `sameSite=lax` cookie | JS in the page can't read the token, and there is no session store to share between instances. The token carries only the member id: every request re-reads the role from the DB (one primary-key lookup) so role changes and removals apply at once. Honest trade-off: since that lookup happens anyway, a server-side sessions table would cost the same and also give real logout; I kept JWT as the simpler setup for this scope. `secure` is controlled by `COOKIE_SECURE` (`false` in `.env.example` so login works over `http://localhost`). |
 | Same origin for UI and API, no CORS | nginx serves the client and proxies `/api` and `/health` to the server; in development the Vite dev server proxies the same paths. No CORS config, and cookies just work. With `sameSite=lax`, a cross-site `fetch`/POST does not carry the cookie, and a cross-site HTML form can't send a JSON body, so no extra CSRF middleware. |
 | "Today" is computed in SQL as `(now() AT TIME ZONE $APP_TIMEZONE)::date` (default `Asia/Jerusalem`) | "Today" doesn't depend on the container's clock zone or the viewer's browser. The API returns an `isToday` flag and the client highlights by it. |
 | TanStack Query for all server state; the logged-in user is the `['me']` query; local `useState` for UI state | Caching, refetch after mutations and loading/error states without writing them by hand. No Redux / Zustand / auth Context needed. |
@@ -73,7 +73,7 @@ Other security details: passwords hashed with `bcryptjs`; the same error message
 
 ## Known limitations / what I'd do at scale
 
-- **Logout doesn't revoke the token.** Every request re-reads the member's role from the DB (one primary-key lookup), so a removed member loses access and a demoted admin loses write access immediately. But logout only clears the cookie: a copied token still works until it expires (8h). Fix: short-lived access token + refresh token, or a token denylist.
+- **Logout doesn't revoke the token.** Every request re-reads the member's role from the DB (one primary-key lookup), so a removed member loses access and a demoted admin loses write access immediately. But logout only clears the cookie: a copied token still works until it expires (8h). Fix: since every request already reads the DB, move to a sessions table (revoke = delete the row).
 - **No password change.** Admins set the initial password; there is no change-password or reset flow yet (the next step would be forcing a change on first login).
 - **Rate limiting is in memory, per instance.** With several instances, use a shared store (Redis).
 - **`schema.sql` instead of migrations.** Fine for a fixed schema; a growing project needs a migrations tool (e.g. node-pg-migrate) with versioned, reversible changes.
@@ -171,7 +171,8 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
     ├── Dockerfile
     ├── nginx.conf            serves the build, proxies /api and /health
     └── src/
-        ├── api.ts            typed fetch client + types
+        ├── main.tsx          QueryClient: global refresh after writes, 401/403 handling
+        ├── api.ts            typed fetch client + types (api.test.ts: its unit tests)
         ├── App.tsx           routes and auth guard (redirects to /login only on 401)
         ├── LoginPage.tsx
         ├── BoardPage.tsx
@@ -181,6 +182,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
         ├── ShiftForm.tsx
         ├── MembersTable.tsx    members; add / edit / remove for admins
         ├── MemberForm.tsx
+        ├── Icons.tsx         inline SVG edit / delete icons
         └── Pagination.tsx
 ```
 

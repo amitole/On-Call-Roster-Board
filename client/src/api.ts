@@ -86,8 +86,5 @@ export const api = {
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: api.me });
 
-// Everything that can change when shifts or members change
-// ('me' too: an admin can edit their own name)
-
 // "2026-12-03" → "03/12/2026" (display only; the API keeps ISO dates)
 export const fmtDate = (iso: string) => iso.split('-').reverse().join('/');
