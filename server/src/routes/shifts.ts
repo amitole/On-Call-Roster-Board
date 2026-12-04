@@ -29,7 +29,7 @@ const shiftBody = z
   });
 
 // Shift s covers `day`. Written as daterange @> so the shifts_range_idx GiST index is used.
-export const covers = (day: string) => `daterange(s.start_date, s.end_date, '[]') @> ${day}`;
+const covers = (day: string) => `daterange(s.start_date, s.end_date, '[]') @> ${day}`;
 
 // $1 = APP_TIMEZONE. `from` is the table (or CTE) holding the shifts rows, aliased `s`.
 const select = (from: string) => `

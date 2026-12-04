@@ -22,5 +22,5 @@ CREATE TABLE IF NOT EXISTS shifts (
   EXCLUDE USING gist (member_id WITH =, daterange(start_date, end_date, '[]') WITH &&)
 );
 
--- "Who covers day X" (today card, gaps, seed): queries use daterange(...) @> X so this index applies
+-- "Who covers day X" (today card, gaps): queries use daterange(...) @> X so this index applies
 CREATE INDEX IF NOT EXISTS shifts_range_idx ON shifts USING gist (daterange(start_date, end_date, '[]'));

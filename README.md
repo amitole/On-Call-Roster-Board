@@ -54,7 +54,7 @@ The assignment leaves several decisions open. These are the ones I made and why.
 | "Today" is computed in SQL as `(now() AT TIME ZONE $APP_TIMEZONE)::date` (default `Asia/Jerusalem`) | "Today" doesn't depend on the container's clock zone or the viewer's browser. The API returns an `isToday` flag and the client highlights by it. |
 | TanStack Query for all server state; the logged-in user is the `['me']` query; local `useState` for UI state | Caching, refetch after mutations and loading/error states without writing them by hand. No Redux / Zustand / auth Context needed. |
 | `LIMIT`/`OFFSET` pagination, `pageSize` default 10, max 100 | Simple and correct at this size. The sort always ends with `id`, so pages are deterministic. The cap stops anyone from fetching the whole table. |
-| `schema.sql` (idempotent, `IF NOT EXISTS`) run on server start, instead of a migrations tool | Three objects (2 tables + extension) don't justify a migrations framework. See limitations. |
+| `schema.sql` (idempotent, `IF NOT EXISTS`) run on server start, instead of a migrations tool | A handful of objects (2 tables, an extension, an index) don't justify a migrations framework. See limitations. |
 | Express 5 | Rejected promises from async handlers reach the error middleware without wrappers, so DB errors (409 etc.) are mapped consistently. |
 | One error shape: `{ "error": { "code", "message", "details?" } }` | One central handler maps zod errors (400), Postgres constraint errors and exclusion-check deadlocks (409 / 400), bad JSON (400), oversized body (413, also from nginx at 1 MB), 401 / 403 / 404, an unreachable database (503), and everything else to 500 without leaking a stack trace. |
 
@@ -151,7 +151,7 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 .
 ├── docker-compose.yml        db (Postgres 16) + server + client (nginx)
 ├── .env.example
-├── .github/workflows/ci.yml  lint, typecheck, build, server tests (against a Postgres service)
+├── .github/workflows/ci.yml  lint, typecheck, tests and build for server and client, plus a docker compose smoke test
 ├── server/                   Express 5 + TypeScript
 │   ├── Dockerfile
 │   ├── src/
