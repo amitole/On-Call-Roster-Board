@@ -38,3 +38,7 @@ button.secondary { background: #e4e6ea; color: #1c1e21; }
 .warning { background: #fff4e5; border: 1px solid #f5a524; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1rem; }
 .warning ul { margin: 0.4rem 0 0; padding-left: 1.25rem; }
 button.link { background: none; color: #2563eb; padding: 0; text-align: left; text-decoration: underline; }
+.actions button.icon { display: inline-flex; padding: 0.35rem; background: none; color: #444; }
+.actions button.icon:hover:not(:disabled) { background: #e4e6ea; }
+.actions button.icon.danger { color: #b42318; }
+.actions button.icon.danger:hover:not(:disabled) { background: #fde8e7; }

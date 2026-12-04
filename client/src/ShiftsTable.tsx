@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, fmtDate, ROSTER_KEYS, useMe, type Shift } from './api';
+import { EditIcon, TrashIcon } from './Icons';
 import Pagination from './Pagination';
 
 // mine: only the logged-in user's shifts (read-only section shown to non-admins)
@@ -67,8 +68,8 @@ export default function ShiftsTable({ onEdit, mine = false, filterId, onClearFil
                   <td>{s.note ?? '—'}</td>
                   {isAdmin && (
                     <td className="actions">
-                      <button aria-label={`Edit shift of ${s.memberName}`} onClick={() => onEdit?.(s)}>Edit</button>
-                      <button className="danger" aria-label={`Delete shift of ${s.memberName}`} disabled={remove.isPending} onClick={() => onDelete(s)}>Delete</button>
+                      <button className="icon" aria-label={`Edit shift of ${s.memberName}`} title="Edit" onClick={() => onEdit?.(s)}><EditIcon /></button>
+                      <button className="icon danger" aria-label={`Delete shift of ${s.memberName}`} title="Delete" disabled={remove.isPending} onClick={() => onDelete(s)}><TrashIcon /></button>
                     </td>
                   )}
                 </tr>

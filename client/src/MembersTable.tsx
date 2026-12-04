@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, fmtDate, ROSTER_KEYS, useMe, type Member } from './api';
+import { EditIcon, TrashIcon } from './Icons';
 import MemberForm from './MemberForm';
 import Pagination from './Pagination';
 
@@ -60,9 +61,9 @@ export default function MembersTable({ onSelect }: { onSelect: (m: Member) => vo
                   <td>{m.nextOnCall ? fmtDate(m.nextOnCall) : '—'}</td>
                   {isAdmin && (
                     <td className="actions">
-                      <button aria-label={`Edit ${m.name}`} onClick={() => setEditing(m)}>Edit</button>
+                      <button className="icon" aria-label={`Edit ${m.name}`} title="Edit" onClick={() => setEditing(m)}><EditIcon /></button>
                       {m.id !== me?.id && (
-                        <button className="danger" aria-label={`Remove ${m.name}`} disabled={remove.isPending} onClick={() => onRemove(m)}>Remove</button>
+                        <button className="icon danger" aria-label={`Remove ${m.name}`} title="Remove" disabled={remove.isPending} onClick={() => onRemove(m)}><TrashIcon /></button>
                       )}
                     </td>
                   )}
