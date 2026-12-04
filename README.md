@@ -156,16 +156,20 @@ All routes are under `/api` except `/health`. Dates are `YYYY-MM-DD` strings. Pa
 │   ├── Dockerfile
 │   ├── src/
 │   │   ├── index.ts          startup: migrate, optional seed, listen, graceful shutdown
-│   │   ├── app.ts            middleware, routes, /health
+│   │   ├── app.ts            wires middleware and routes, /health
 │   │   ├── env.ts            environment validation (zod)
-│   │   ├── db.ts             pg pool, migrate(), "today" SQL
-│   │   ├── db/schema.sql     tables, EXCLUDE constraint, date-range index
-│   │   ├── auth.ts           login/logout/me, requireAuth, requireAdmin, rate limit
-│   │   ├── shifts.ts         shifts routes
-│   │   ├── members.ts        members routes
 │   │   ├── validation.ts     shared zod schemas, pagination
-│   │   ├── errors.ts         HttpError + central error handler
-│   │   └── seed.ts           demo data (idempotent)
+│   │   ├── routes/           one file per resource: validate, run SQL, respond
+│   │   │   ├── auth.ts         login (rate limited) / logout / me
+│   │   │   ├── shifts.ts       shifts CRUD, today, gaps, mine
+│   │   │   └── members.ts      members CRUD, last-admin guard
+│   │   ├── middleware/
+│   │   │   ├── auth.ts         requireAuth (re-reads role from DB), requireAdmin
+│   │   │   └── errors.ts       HttpError + central error handler
+│   │   └── db/
+│   │       ├── pool.ts         pg pool, migrate(), "today" SQL
+│   │       ├── schema.sql      tables, EXCLUDE constraint, date-range index
+│   │       └── seed.ts         demo data (only into an empty database)
 │   └── test/                 integration tests (vitest + supertest)
 └── client/                   Vite + React + TypeScript
     ├── Dockerfile

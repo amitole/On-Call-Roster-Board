@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import type { PoolClient } from 'pg';
-import { migrate, pool, todaySql } from './db';
-import { env } from './env';
+import { migrate, pool, todaySql } from './pool';
+import { env } from '../env';
 
 const PASSWORD = 'Passw0rd!';
 

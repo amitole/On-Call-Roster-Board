@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAdmin } from './auth';
-import { pool, todaySql } from './db';
-import { env } from './env';
-import { HttpError } from './errors';
-import { idParam, isoDate, pageQuery, paginate } from './validation';
+import { requireAdmin } from '../middleware/auth';
+import { pool, todaySql } from '../db/pool';
+import { env } from '../env';
+import { HttpError } from '../middleware/errors';
+import { idParam, isoDate, pageQuery, paginate } from '../validation';
 
 const MAX_SHIFT_DAYS = 31;
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;

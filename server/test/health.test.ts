@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
-import { pool } from '../src/db';
+import { pool } from '../src/db/pool';
 
 const app = createApp({ loginLimit: 1000 });
 

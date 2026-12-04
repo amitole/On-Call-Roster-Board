@@ -1,7 +1,7 @@
 import { createApp } from './app';
-import { migrate, pool } from './db';
+import { migrate, pool } from './db/pool';
 import { env } from './env';
-import { seed } from './seed';
+import { seed } from './db/seed';
 
 async function main() {
   await migrate();

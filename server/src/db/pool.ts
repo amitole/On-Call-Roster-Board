@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
-import { env } from './env';
+import { env } from '../env';
 
 // Return DATE columns as 'YYYY-MM-DD' strings instead of JS Dates (avoids timezone day shifts)
 pg.types.setTypeParser(1082, (v) => v);
@@ -14,7 +14,7 @@ pool.on('error', (err) => console.error('pg idle client error', err));
 // Serialized with an advisory lock: replicas starting together on a fresh DB would otherwise race on
 // CREATE EXTENSION / CREATE TABLE IF NOT EXISTS (not concurrency-safe) and one would crash.
 export async function migrate() {
-  const sql = await fs.readFile(path.join(__dirname, 'db/schema.sql'), 'utf8');
+  const sql = await fs.readFile(path.join(__dirname, 'schema.sql'), 'utf8');
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

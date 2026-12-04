@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import type { Express } from 'express';
 import request from 'supertest';
 import { env } from '../src/env';
-import { pool, todaySql } from '../src/db';
+import { pool, todaySql } from '../src/db/pool';
 
 export type Member = { id: number; name: string; email: string; role: string };
 

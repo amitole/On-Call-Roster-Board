@@ -1,11 +1,12 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
-import { authRouter, requireAuth } from './auth';
-import { pool } from './db';
-import { errorHandler, notFound } from './errors';
-import { membersRouter } from './members';
-import { shiftsRouter } from './shifts';
+import { pool } from './db/pool';
+import { requireAuth } from './middleware/auth';
+import { errorHandler, notFound } from './middleware/errors';
+import { authRouter } from './routes/auth';
+import { membersRouter } from './routes/members';
+import { shiftsRouter } from './routes/shifts';
 
 export function createApp(opts: { loginLimit?: number } = {}) {
   const app = express();

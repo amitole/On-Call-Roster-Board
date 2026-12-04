@@ -2,11 +2,11 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { requireAdmin } from './auth';
-import { pool, todaySql } from './db';
-import { env } from './env';
-import { HttpError } from './errors';
-import { idParam, pageQuery, paginate } from './validation';
+import { requireAdmin } from '../middleware/auth';
+import { pool, todaySql } from '../db/pool';
+import { env } from '../env';
+import { HttpError } from '../middleware/errors';
+import { idParam, pageQuery, paginate } from '../validation';
 
 const memberBody = z.object({
   name: z.string().trim().min(1).max(100),

@@ -11,7 +11,7 @@ export default async function setup() {
   if (!rowCount) await admin.query(`CREATE DATABASE "${dbName.replace(/"/g, '""')}"`);
   await admin.end();
 
-  const { migrate, pool } = await import('../src/db');
+  const { migrate, pool } = await import('../src/db/pool');
   await migrate();
   await pool.end();
 }

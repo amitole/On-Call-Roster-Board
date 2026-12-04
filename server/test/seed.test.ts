@@ -1,9 +1,9 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { pool, todaySql } from '../src/db';
+import { pool, todaySql } from '../src/db/pool';
 import { env } from '../src/env';
-import { seed } from '../src/seed';
+import { seed } from '../src/db/seed';
 
 const covering = `${todaySql('$1')} BETWEEN start_date AND end_date`;
 const count = async (sql: string, params: unknown[] = []) =>

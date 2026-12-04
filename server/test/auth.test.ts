@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pool } from '../src/db';
+import { pool } from '../src/db/pool';
 import { env } from '../src/env';
 import { createApp } from '../src/app';
 import { login, resetDb } from './helpers';
