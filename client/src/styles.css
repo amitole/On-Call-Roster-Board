@@ -22,7 +22,6 @@ tr.today td { background: #fff7d6; font-weight: 600; }
 .actions { display: flex; gap: 0.5rem; white-space: nowrap; }
 .actions button { padding: 0.3rem 0.7rem; }
 button.danger { background: #b42318; }
-button.add { margin-bottom: 1rem; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 0.75rem; }
 .dialog { width: min(420px, calc(100% - 2rem)); padding: 1.25rem; border: 0; border-radius: 8px; box-shadow: 0 4px 24px rgb(0 0 0 / 30%); }
 dialog::backdrop { background: rgb(0 0 0 / 40%); }
@@ -42,3 +41,13 @@ button.link { background: none; color: #2563eb; padding: 0; text-align: left; te
 .actions button.icon:hover:not(:disabled) { background: #e4e6ea; }
 .actions button.icon.danger { color: #b42318; }
 .actions button.icon.danger:hover:not(:disabled) { background: #fde8e7; }
+button.secondary:hover:not(:disabled) { background: #d5d8dd; }
+.panel-buttons { display: flex; gap: 0.5rem; }
+.hint { font-size: 0.8rem; color: #555; min-height: 1em; }
+[aria-invalid='true'] { border-color: #b42318; outline-color: #b42318; }
+.today-card { border-left: 4px solid #2563eb; }
+.today-name { font-size: 1.15rem; }
+.today-phone { font-weight: 600; font-size: 1.05rem; }
+.today-empty { margin: 0; padding: 0.6rem 0.8rem; border-radius: 6px; background: #fde8e7; color: #b42318; font-weight: 600; }
+.badge { font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: #e4e6ea; color: #444; }
+.warning button.link { color: #8a4b00; }

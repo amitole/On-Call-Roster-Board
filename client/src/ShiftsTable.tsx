@@ -6,7 +6,8 @@ import Pagination from './Pagination';
 
 // mine: only the logged-in user's shifts (read-only section shown to non-admins)
 // filterId: only that member's shifts (picked in the members table); onClearFilter shows everyone again
-export default function ShiftsTable({ onEdit, mine = false, filterId, onClearFilter }: {
+export default function ShiftsTable({ onAdd, onEdit, mine = false, filterId, onClearFilter }: {
+  onAdd?: () => void;
   onEdit?: (s: Shift) => void;
   mine?: boolean;
   filterId?: number | null;
@@ -44,13 +45,16 @@ export default function ShiftsTable({ onEdit, mine = false, filterId, onClearFil
     <section className="panel">
       <div className="panel-header">
         <h2 id={mine ? undefined : 'all-shifts'}>{mine ? 'My shifts' : filterId != null ? `Shifts of ${filterName ?? '…'}` : 'All shifts'}</h2>
-        {filterId != null && <button className="secondary" onClick={onClearFilter}>Show everyone</button>}
+        <div className="panel-buttons">
+          {filterId != null && <button className="secondary" onClick={onClearFilter}>Show all shifts</button>}
+          {isAdmin && onAdd && <button onClick={onAdd}>Add shift</button>}
+        </div>
       </div>
       {isPending && <p>Loading…</p>}
       {isError && <p className="error">Failed to load shifts.</p>}
-      {mine && data?.total === 0 && <p className="muted">You have no shifts.</p>}
+      {data?.total === 0 && <p className="muted">{mine ? 'You have no shifts.' : filterId != null ? 'No shifts for this member.' : 'No shifts yet.'}</p>}
       {remove.isError && <p className="error">Delete failed: {remove.error.message}</p>}
-      {data && !(mine && data.total === 0) && (
+      {data && data.total > 0 && (
         <>
           <table>
             <thead>

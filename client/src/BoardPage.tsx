@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, useMe, type Member, type Shift } from './api';
+import { api, useMe, type Gap, type Member, type Shift } from './api';
 import GapsWarning from './GapsWarning';
 import MembersTable from './MembersTable';
 import ShiftForm from './ShiftForm';
@@ -13,7 +13,8 @@ export default function BoardPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
-  const [editing, setEditing] = useState<Shift | 'new' | null>(null);
+  // shift: edit it; prefill: new shift with these dates; {}: blank new shift
+  const [editing, setEditing] = useState<{ shift?: Shift; prefill?: Gap } | null>(null);
   const [filterId, setFilterId] = useState<number | null>(null);
 
   const showShiftsOf = (m: Member) => {
@@ -39,17 +40,17 @@ export default function BoardPage() {
         <h1>On-Call Roster</h1>
         <div className="header-user">
           <span>{me?.name}</span>
-          <button disabled={loggingOut} onClick={logout}>Logout</button>
+          <span className="badge">{me?.role === 'admin' ? 'Admin' : 'View only'}</span>
+          <button className="secondary" disabled={loggingOut} onClick={logout}>Log out</button>
         </div>
       </header>
-      {me?.role === 'admin' && <GapsWarning />}
+      {me?.role === 'admin' && <GapsWarning onPick={(prefill) => setEditing({ prefill })} />}
       <TodayCard />
-      {me?.role === 'admin' && <button className="add" onClick={() => setEditing('new')}>Add shift</button>}
       {me?.role === 'member' && <ShiftsTable mine />}
       {/* key: a new filter starts again from page 1 */}
-      <ShiftsTable key={filterId ?? 'all'} onEdit={setEditing} filterId={filterId} onClearFilter={() => setFilterId(null)} />
+      <ShiftsTable key={filterId ?? 'all'} onAdd={() => setEditing({})} onEdit={(shift) => setEditing({ shift })} filterId={filterId} onClearFilter={() => setFilterId(null)} />
       <MembersTable onSelect={showShiftsOf} />
-      {editing && <ShiftForm key={editing === 'new' ? 'new' : editing.id} shift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ShiftForm key={editing.shift?.id ?? editing.prefill?.startDate ?? 'new'} {...editing} onClose={() => setEditing(null)} />}
     </main>
   );
 }
