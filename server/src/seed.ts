@@ -20,14 +20,8 @@ export async function seed(): Promise<void> {
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(4242)'); // serializes replicas seeding at the same time
+    // Only an empty database gets demo data: never touch a roster an admin has edited
     if (!(await client.query('SELECT 1 FROM members LIMIT 1')).rowCount) await insertDemoData(client, hash);
-    // Ensure a shift covers today, also on a volume seeded on an earlier day
-    await client.query(
-      `INSERT INTO shifts (member_id, start_date, end_date)
-       SELECT (SELECT min(id) FROM members), ${todaySql('$1')}, ${todaySql('$1')}
-       WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE ${todaySql('$1')} BETWEEN start_date AND end_date)`,
-      [env.APP_TIMEZONE],
-    );
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK');

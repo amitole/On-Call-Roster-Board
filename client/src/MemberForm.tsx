@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, ApiError, ROSTER_KEYS, useMe, type Member, type MemberInput } from './api';
+import { api, ApiError, useMe, type Member, type MemberInput } from './api';
 
 type FieldErrors = Record<string, string[] | undefined>;
 
@@ -8,13 +8,14 @@ const empty: MemberInput = { name: '', email: '', phone: '', title: '', role: 'm
 
 // member: edit that member (no password field); otherwise add a new one
 export default function MemberForm({ member, onClose }: { member?: Member; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   // StrictMode runs effects twice in dev; showModal() throws if already open
   useEffect(() => {
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
   }, []);
-  const [form, setForm] = useState<MemberInput>(member ? { ...member, phone: member.phone ?? '', password: '' } : empty);
+  const [form, setForm] = useState<MemberInput>(
+    member ? { name: member.name, email: member.email, phone: member.phone ?? '', title: member.title, role: member.role, password: '' } : empty,
+  );
   const isSelf = member?.id === useMe().data?.id;
   const set = (k: keyof MemberInput) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
@@ -23,10 +24,7 @@ export default function MemberForm({ member, onClose }: { member?: Member; onClo
       const { password, ...details } = { ...form, phone: form.phone?.trim() || null };
       return member ? api.updateMember(member.id, details) : api.createMember({ ...details, password });
     },
-    onSuccess: async () => {
-      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-      onClose();
-    },
+    onSuccess: onClose,
   });
 
   const fieldErrors: FieldErrors =

@@ -1,6 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { api, fmtDate, ROSTER_KEYS, useMe, type Shift } from './api';
+import { api, fmtDate, useMe, type Shift } from './api';
 import { EditIcon, TrashIcon } from './Icons';
 import Pagination from './Pagination';
 
@@ -14,7 +14,6 @@ export default function ShiftsTable({ onAdd, onEdit, mine = false, filterId, onC
   onClearFilter?: () => void;
 }) {
   const [page, setPage] = useState(1);
-  const queryClient = useQueryClient();
   const isAdmin = useMe().data?.role === 'admin' && !mine;
   // The name comes from the live member list, so a rename shows up and a removed member clears the filter
   const options = useQuery({ queryKey: ['memberOptions'], queryFn: api.memberOptions, enabled: filterId != null });
@@ -31,10 +30,6 @@ export default function ShiftsTable({ onAdd, onEdit, mine = false, filterId, onC
 
   const remove = useMutation({
     mutationFn: api.deleteShift,
-    onSuccess: async () => {
-      if (page > 1 && data?.items.length === 1) setPage(page - 1);
-      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-    },
   });
 
   const onDelete = (s: Shift) => {

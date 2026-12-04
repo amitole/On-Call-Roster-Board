@@ -22,7 +22,9 @@ const queryClient: QueryClient = new QueryClient({
     queries: { retry: (n, err) => !(err instanceof ApiError && err.status < 500) && n < 2 },
   },
   queryCache: new QueryCache({ onError: (error, query) => onError(error, query.queryKey) }),
-  mutationCache: new MutationCache({ onError: (error) => onError(error) }),
+  // Any successful write can change every view (shifts, today, gaps, members, me): refresh them all.
+  // Returning the promise makes the mutation wait for it, so a form closes on fresh data.
+  mutationCache: new MutationCache({ onSuccess: () => queryClient.invalidateQueries(), onError: (error) => onError(error) }),
 });
 
 createRoot(document.getElementById('root')!).render(

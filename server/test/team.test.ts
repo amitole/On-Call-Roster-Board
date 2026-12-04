@@ -33,6 +33,12 @@ describe('team management', () => {
     expect(loginRes.status).toBe(200);
   });
 
+  it('password over 72 bytes → 400 even when under 72 characters', async () => {
+    const res = await add({ ...newMember, password: 'א'.repeat(40) }); // 40 characters, 80 bytes
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.error.details.fieldErrors)).toEqual(['password']);
+  });
+
   it('duplicate email → 409 EMAIL_TAKEN', async () => {
     const res = await add({ ...newMember, email: 'MEMBER@test.dev' });
     expect(res.status).toBe(409);

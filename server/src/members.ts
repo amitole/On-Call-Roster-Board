@@ -14,7 +14,8 @@ const memberBody = z.object({
   phone: z.string().trim().max(30).transform((s) => s || null).nullish(),
   title: z.string().trim().min(1).max(100),
   role: z.enum(['admin', 'member']),
-  password: z.string().min(8).max(72), // bcrypt ignores bytes past 72
+  // bcrypt ignores bytes past 72; count bytes, not characters (Hebrew is 2 bytes a letter)
+  password: z.string().min(8).refine((s) => Buffer.byteLength(s) <= 72, 'Password must be at most 72 bytes'),
 });
 
 export const membersRouter = Router();

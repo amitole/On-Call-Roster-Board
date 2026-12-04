@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, fmtDate, ROSTER_KEYS, ApiError, type Gap, type Shift } from './api';
+import { api, fmtDate, ApiError, type Gap, type Shift } from './api';
 
 type FieldErrors = Record<string, string[] | undefined>;
 
@@ -8,9 +8,15 @@ type FieldErrors = Record<string, string[] | undefined>;
 const dayHint = (iso: string) =>
   iso && `${new Date(`${iso}T00:00`).toLocaleDateString('en-GB', { weekday: 'short' })} ${fmtDate(iso)}`;
 
+const MAX_SHIFT_DAYS = 31; // same limit as the server
+// A gap can be longer than one shift may be: prefill only the first 31 days of it
+const capEnd = ({ startDate, endDate }: Gap) => {
+  const max = new Date(Date.parse(startDate) + (MAX_SHIFT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
+  return endDate < max ? endDate : max;
+};
+
 // shift: edit it; prefill: a new shift with these dates (picked from the gaps warning)
 export default function ShiftForm({ shift, prefill, onClose }: { shift?: Shift; prefill?: Gap; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   // StrictMode runs effects twice in dev; showModal() throws if already open
   useEffect(() => {
@@ -18,9 +24,8 @@ export default function ShiftForm({ shift, prefill, onClose }: { shift?: Shift; 
   }, []);
   const [memberId, setMemberId] = useState(shift ? String(shift.memberId) : '');
   const [startDate, setStartDate] = useState(shift?.startDate ?? prefill?.startDate ?? '');
-  const [endDate, setEndDate] = useState(shift?.endDate ?? prefill?.endDate ?? '');
+  const [endDate, setEndDate] = useState(shift?.endDate ?? (prefill ? capEnd(prefill) : ''));
   const [note, setNote] = useState(shift?.note ?? '');
-  const [clientError, setClientError] = useState('');
   const options = useQuery({ queryKey: ['memberOptions'], queryFn: api.memberOptions });
 
   const save = useMutation({
@@ -28,10 +33,7 @@ export default function ShiftForm({ shift, prefill, onClose }: { shift?: Shift; 
       const body = { memberId: Number(memberId), startDate, endDate, note: note.trim() === '' ? null : note };
       return shift ? api.updateShift(shift.id, body) : api.createShift(body);
     },
-    onSuccess: async () => {
-      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-      onClose();
-    },
+    onSuccess: onClose,
   });
 
   const fieldErrors: FieldErrors =
@@ -49,11 +51,6 @@ export default function ShiftForm({ shift, prefill, onClose }: { shift?: Shift; 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.reset();
-    if (endDate < startDate) {
-      setClientError('End date must not be before start date');
-      return;
-    }
-    setClientError('');
     save.mutate();
   };
 
@@ -87,7 +84,6 @@ export default function ShiftForm({ shift, prefill, onClose }: { shift?: Shift; 
           {fieldError('note')}
         </label>
         {options.isError && <p className="error" role="alert">Failed to load members.</p>}
-        {clientError && <p className="error" role="alert">{clientError}</p>}
         {/* The general message only when no field shows its own error */}
         {save.isError && Object.keys(fieldErrors).length === 0 && <p className="error" role="alert">{save.error.message}</p>}
         <div className="form-actions">

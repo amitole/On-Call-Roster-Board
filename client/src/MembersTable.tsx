@@ -1,6 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, fmtDate, ROSTER_KEYS, useMe, type Member } from './api';
+import { api, fmtDate, useMe, type Member } from './api';
 import { EditIcon, TrashIcon } from './Icons';
 import MemberForm from './MemberForm';
 import Pagination from './Pagination';
@@ -9,7 +9,6 @@ import Pagination from './Pagination';
 export default function MembersTable({ onSelect }: { onSelect: (m: Member) => void }) {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Member | 'new' | null>(null);
-  const queryClient = useQueryClient();
   const me = useMe().data;
   const isAdmin = me?.role === 'admin';
   const { data, isPending, isError } = useQuery({
@@ -20,10 +19,6 @@ export default function MembersTable({ onSelect }: { onSelect: (m: Member) => vo
 
   const remove = useMutation({
     mutationFn: api.deleteMember,
-    onSuccess: async () => {
-      if (page > 1 && data?.items.length === 1) setPage(page - 1);
-      await Promise.all(ROSTER_KEYS.map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-    },
   });
 
   const onRemove = (m: Member) => {

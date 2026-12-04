@@ -29,11 +29,12 @@ describe('seed', () => {
     expect(await count('shifts')).toBe(shifts);
   });
 
-  it("seed tops up today's shift when none covers today", async () => {
+  it('seed leaves an existing roster alone, even with nobody on call today', async () => {
     await seed();
     await pool.query(`DELETE FROM shifts WHERE ${covering}`, [env.APP_TIMEZONE]);
+    const before = await count('shifts');
     await seed();
-    expect(await count(`shifts WHERE ${covering}`, [env.APP_TIMEZONE])).toBe(1);
+    expect(await count('shifts')).toBe(before);
   });
 
   it('seeded admin can log in with documented password', async () => {
